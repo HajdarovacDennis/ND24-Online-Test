@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; connect-src 'self' https://uuajrwzfqktrgxpwfuam.supabase.co wss://uuajrwzfqktrgxpwfuam.supabase.co; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<link rel="stylesheet" href="./nd24-local-test.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Verwaltung – Notdienst 24</title>
+<link rel="stylesheet" href="./global.css">
+<link rel="stylesheet" href="./verwaltung.css">
+<link rel="stylesheet" href="./nd24-complaints-ui.css?v=1">
+<link rel="stylesheet" href="./nd24-email-admin.css?v=2">
+</head>
+<body>
+<aside class="nd24-local-banner"><strong>ONLINE-TEST · Nur fiktive Daten · Keine echten Zahlungen</strong></aside>
+
+<header>
+<a class="logo" href="index.html">NOTDIENST <span>24</span></a>
+<button type="button" id="logout" hidden>Abmelden</button>
+</header>
+
+<main class="wrap">
+
+<section class="panel login" id="login">
+<h1>Verwaltung</h1>
+<p class="muted">Melden Sie sich mit Ihrem Administrator-Konto an.</p>
+
+<div id="loginMessage" class="message" role="status" hidden></div>
+
+<form id="loginForm">
+<label for="email">E-Mail-Adresse</label>
+<input id="email" type="email" autocomplete="username" required>
+
+<label for="password">Passwort</label>
+<input id="password" type="password" autocomplete="current-password" required>
+
+<button class="primary" type="submit" id="loginButton">
+Anmelden
+</button>
+</form>
+</section>
+
+<section id="dashboard" hidden>
+
+<div class="topline">
+<div>
+<h1>Verwaltung</h1>
+<div id="account" class="session"></div>
+</div>
+<button id="refresh" type="button">Aktualisieren</button>
+</div>
+
+<div class="stats">
+
+<div class="stat">
+<strong id="totalPartners">–</strong>
+<span>Partnerbetriebe (ohne Archiv)</span>
+</div>
+
+<div class="stat">
+<strong id="pendingPartners">–</strong>
+<span>Warten auf Freischaltung</span>
+</div>
+
+<div class="stat">
+<strong id="onlinePartners">–</strong>
+<span>Freigeschaltet &amp; online</span>
+</div>
+
+<div class="stat">
+<strong id="suspendedPartners">–</strong>
+<span>Gesperrte Betriebe</span>
+</div>
+
+<div class="stat">
+<strong id="totalJobs">–</strong>
+<span>Kundenanfragen gesamt</span>
+</div>
+
+<div class="stat">
+<strong id="openJobs">–</strong>
+<span>Offene Anfragen</span>
+</div>
+
+<div class="stat">
+<strong id="acceptedJobs">–</strong>
+<span>Warten auf Kundenbestätigung</span>
+</div>
+
+<div class="stat">
+<strong id="confirmedJobs">–</strong>
+<span>Bestätigt, noch nicht gestartet</span>
+</div>
+
+<div class="stat">
+<strong id="progressJobs">–</strong>
+<span>In Bearbeitung</span>
+</div>
+
+<div class="stat">
+<strong id="completedJobs">–</strong>
+<span>Abgeschlossen</span>
+</div>
+
+<div class="stat">
+<strong id="timeoutJobs">–</strong>
+<span>Suchzeit abgelaufen</span>
+</div>
+
+<div class="stat fee">
+<strong id="feeTotal">–</strong>
+<span>Bestätigte Demo-Gebühren</span>
+</div>
+
+</div>
+
+<p id="updated" class="muted subline" aria-live="polite"></p>
+
+<div id="dashboardMessage" class="message" role="status" hidden></div>
+<section id="nd24ComplaintPanel" aria-label="Beschwerden" hidden></section>
+<section class="panel" id="nd24EmailComplaintPanel" aria-label="E-Mail-Beschwerden nach Auftragsabschluss" hidden></section>
+
+<section class="panel">
+
+<div class="section-title">
+<h2>Partnerbetriebe</h2>
+
+<div class="toolbar">
+
+<input id="search" type="search"
+placeholder="Betrieb, Gewerk, PLZ …"
+aria-label="Partner suchen">
+
+<select id="filter" aria-label="Partnerstatus filtern">
+<option value="">Alle Status</option>
+<option value="pending">Wartend</option>
+<option value="approved">Freigeschaltet</option>
+<option value="suspended">Gesperrt</option>
+<option value="deleted">Gelöscht / Konto fehlt</option>
+<option value="archived">Archivierte Betriebe</option>
+<option value="other">Sonstige</option>
+</select>
+
+</div>
+</div>
+
+<div class="tablewrap">
+<table>
+<thead>
+<tr>
+<th>Betrieb / Kontakt</th>
+<th>Gewerk</th>
+<th>PLZ</th>
+<th>Registriert</th>
+<th>Freischaltung</th>
+<th>Verfügbarkeit</th>
+<th>Aktion</th>
+</tr>
+</thead>
+<tbody id="partnerRows"></tbody>
+</table>
+</div>
+
+</section>
+
+<section class="panel">
+
+<div class="section-title">
+<h2>Kundenanfragen</h2>
+
+<div class="toolbar">
+
+<input id="jobSearch" type="search"
+placeholder="Kunde, Gewerk, Partner, PLZ …"
+aria-label="Aufträge suchen">
+
+<select id="jobFilter" aria-label="Auftragsstatus filtern">
+<option value="">Alle Auftragsstatus</option>
+<option value="pending">Offen</option>
+<option value="accepted">Angenommen</option>
+<option value="confirmed">Bestätigt</option>
+<option value="in_progress">In Bearbeitung</option>
+<option value="completed">Abgeschlossen</option>
+<option value="timeout">Abgelaufen</option>
+<option value="other">Sonstige</option>
+</select>
+
+<button id="export" type="button" disabled>
+CSV exportieren
+</button>
+
+</div>
+</div>
+
+<div class="tablewrap">
+<table>
+<thead>
+<tr>
+<th>Erstellt</th>
+<th>Gewerk / PLZ</th>
+<th>Kunde</th>
+<th>Beschreibung</th>
+<th>Status</th>
+<th>Partner</th>
+<th>Demo-Gebühr</th>
+<th>Auftragsdetails</th>
+</tr>
+</thead>
+<tbody id="jobRows"></tbody>
+</table>
+</div>
+
+<p class="export-note">
+Der CSV-Export enthält die aktuell gefilterten Aufträge ohne Namen,
+Kontaktdaten, Adressen oder Problembeschreibungen der Kunden.
+Es handelt sich ausschließlich um Demo-Gebühren.
+</p>
+
+</section>
+</section>
+</main>
+
+<script src="./nd24-online-config.js?v=online-test-v1"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script src="./nd24-complaints-ui.js?v=online-test-v1"></script>
+<script src="./nd24-email-admin.js?v=online-test-v1"></script>
+<script src="./verwaltung.js?v=online-test-v1"></script>
+</body>
+</html>

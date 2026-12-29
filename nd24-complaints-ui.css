@@ -1,0 +1,15 @@
+#nd24ComplaintPanel[hidden]{display:none!important}
+#nd24ComplaintPanel{display:grid;gap:12px;margin:18px 0;color:inherit}
+#nd24ComplaintPanel .nd24-c-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#nd24ComplaintPanel .nd24-c-heading{margin:0;font-size:1.04rem;line-height:1.35}
+#nd24ComplaintPanel .nd24-c-card{padding:16px;border:1px solid #d5dae2;border-radius:12px;background:#fff;color:#243142;display:grid;gap:8px;min-width:0;box-shadow:0 2px 6px #15223808}
+#nd24ComplaintPanel .nd24-c-card p{margin:0;overflow-wrap:anywhere;line-height:1.45}
+#nd24ComplaintPanel .nd24-c-btn{background:#fff;color:#79510b;border:1px solid #c89135;border-radius:8px;padding:10px 14px;min-height:44px;width:fit-content;max-width:100%;font-size:0.94rem;font-weight:650;cursor:pointer;line-height:1.35}
+#nd24ComplaintPanel .nd24-c-btn:disabled{opacity:.55;cursor:not-allowed}
+#nd24ComplaintPanel .nd24-c-warn{background:#fff4db;color:#79510b;border-radius:8px;padding:10px 12px}
+#nd24ComplaintPanel .nd24-c-note{font-size:.92rem;color:#475467}
+#nd24ComplaintPanel .nd24-c-error{font-size:.92rem;color:#a52b23}
+#nd24ComplaintPanel .nd24-c-error:empty{display:none}
+#nd24ComplaintPanel textarea,#nd24ComplaintPanel select{font:inherit;max-width:100%;border:1px solid #cbd2dc;border-radius:8px;background:#fff;color:#243142;padding:10px}
+#nd24ComplaintPanel textarea{width:100%;box-sizing:border-box;resize:vertical;min-height:80px}
+@media(max-width:600px){#nd24ComplaintPanel .nd24-c-card{padding:12px}#nd24ComplaintPanel .nd24-c-btn,#nd24ComplaintPanel .nd24-c-top select{width:100%}}

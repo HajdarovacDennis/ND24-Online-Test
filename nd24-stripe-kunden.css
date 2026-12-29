@@ -1,0 +1,45 @@
+/* Notdienst24 – Stripe checkout and work progress, aligned with the published dashboard. */
+#nd24StripePanel{display:grid;gap:12px;margin:0 0 12px;min-width:0}
+#nd24StripePanel[hidden]{display:none!important}
+#nd24StripePanel .nd24-s-card{border:1px solid #dfe4eb;border-radius:12px;background:#fff;padding:22px;display:grid;gap:12px;min-width:0;box-shadow:none;overflow-wrap:anywhere}
+#nd24StripePanel h3{margin:0;color:var(--dark,#17212b);font-size:20px;line-height:1.35}
+#nd24StripePanel p,#nd24StripePanel dl{margin:0;line-height:1.5}
+#nd24StripePanel .nd24-s-note{font-size:14px;color:#475467}
+#nd24StripePanel .nd24-s-warn,#nd24StripePanel .nd24-s-warning:not(:empty){border-radius:8px;padding:12px;background:#fff1d2;color:#854d0e;font-size:14px}
+#nd24StripePanel .nd24-s-success{border-radius:8px;padding:12px;background:#e8f5ee;color:#137547;font-weight:700}
+#nd24StripePanel .nd24-s-prices{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:0 12px;font-size:15px}
+#nd24StripePanel .nd24-s-prices dt,#nd24StripePanel .nd24-s-prices dd{padding:10px 0;border-bottom:1px solid #e4e9ef}
+#nd24StripePanel .nd24-s-prices dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+#nd24StripePanel .nd24-s-prices dt:last-of-type,#nd24StripePanel .nd24-s-prices dd:last-child{border-top:2px solid #ccd3dc;border-bottom:0;font-size:17px;font-weight:800}
+#nd24StripePanel .nd24-s-consent{display:flex;align-items:flex-start;gap:10px;font-size:14px;line-height:1.55;margin:4px 0}
+#nd24StripePanel .nd24-s-consent input{width:20px;height:20px;flex-shrink:0;margin:3px 0 0;accent-color:var(--red,#d71920)}
+#nd24StripePanel button,#nd24StripePanel select{width:100%;min-height:44px}
+#nd24StripePanel .nd24-s-button{font-weight:700}
+#nd24StripePanel .nd24-s-secondary{background:#fff;color:var(--dark,#17212b);border:1px solid #ccd3dc}
+#nd24StripePanel button:disabled{opacity:.55;cursor:not-allowed}
+#nd24StripePanel .nd24-s-warning:empty{display:none}
+/* Use the already-published .order-progress and .order-steps styling. */
+#nd24StripePanel .nd24-s-progress{margin:0;min-width:0}
+#nd24StripePanel .nd24-s-progress h3{font-size:17px}
+#nd24StripePanel .nd24-s-progress .order-steps{margin:12px 0}
+#nd24StripePanel .nd24-s-progress .order-steps li{overflow-wrap:anywhere}
+#nd24StripePanel .nd24-s-progress .order-steps li:not(.done):not(.current){color:#475467}
+#nd24StripePanel .nd24-s-progress[data-phase="in_progress"]{background:#f5f8ff;border-color:#cdddf4}
+#nd24StripePanel .nd24-s-progress[data-phase="in_progress"] .order-steps li.current{background:#1750a3;color:#fff}
+#nd24StripePanel .nd24-s-progress[data-phase="unknown"]{background:#f5f7fa;border-color:#dfe4eb}
+#nd24StripePanel .nd24-s-work-message{font-size:14px;color:#475467}
+#nd24StripePanel .nd24-s-progress .order-steps li.current{font-weight:800}
+/* Customer-only alignment of the existing complaint cards. No shared partner/admin CSS changes. */
+#account #nd24ComplaintPanel .nd24-c-card{padding:22px;border:1px solid #dfe4eb;border-radius:12px;box-shadow:none;color:var(--dark,#17212b);gap:10px}
+#account #nd24ComplaintPanel .nd24-c-card p{color:#475467;line-height:1.5}
+#account #nd24ComplaintPanel .nd24-c-card .nd24-c-warn{color:#854d0e;background:#fff1d2}
+#account #nd24ComplaintPanel .nd24-c-card .nd24-c-error{color:#a52b23}
+@media(max-width:720px){
+ #nd24StripePanel .nd24-s-card,#account #nd24ComplaintPanel .nd24-c-card{padding:18px}
+ #nd24StripePanel .nd24-s-card>h3{font-size:19px}
+ #nd24StripePanel .nd24-s-prices{font-size:14px}
+}
+@media(max-width:420px){
+ #nd24StripePanel .nd24-s-progress .order-steps{grid-template-columns:1fr;gap:6px}
+ #nd24StripePanel .nd24-s-progress .order-steps li{text-align:left;padding:9px 10px;font-size:13px}
+}

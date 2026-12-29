@@ -1,0 +1,327 @@
+
+<!doctype html>
+<html lang="de">
+<head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; connect-src 'self' https://uuajrwzfqktrgxpwfuam.supabase.co wss://uuajrwzfqktrgxpwfuam.supabase.co; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<link rel="stylesheet" href="./nd24-local-test.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+
+<title>Handwerker-Notdienst online finden | Notdienst 24 – Demo</title>
+<meta name="description" content="Notdienst 24 als Konzeptdemo: Elektriker, Sanitär, Heizung, Schlüsseldienst und weitere Gewerke finden, Angebote vergleichen und einen Auftrag simulieren.">
+<meta name="robots" content="noindex,nofollow">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="de_DE">
+<meta property="og:site_name" content="Notdienst 24 – Konzeptdemo">
+<meta property="og:title" content="Handwerker-Notdienst online finden | Notdienst 24 – Demo">
+<meta property="og:description" content="Notdienst 24 als Konzeptdemo: Elektriker, Sanitär, Heizung, Schlüsseldienst und weitere Gewerke finden, Angebote vergleichen und einen Auftrag simulieren.">
+<meta name="theme-color" content="#17212b">
+
+<link rel="stylesheet" href="./global.css">
+<link rel="stylesheet" href="./index.css">
+
+</head>
+
+<body>
+<aside class="nd24-local-banner"><strong>ONLINE-TEST · Nur fiktive Daten · Keine echten Zahlungen</strong></aside>
+<a class="skip-link" href="#main">Zum Inhalt springen</a>
+<div class="demo-banner" role="note">Geschützte Testkonten · Keine echten Notdienste oder Geldbewegungen · Nur Testdaten verwenden</div>
+
+<!-- HAUPTNAVIGATION -->
+
+<header>
+
+ <div class="wrap head">
+
+  <a class="logo" href="index.html">
+   NOTDIENST <span>24</span>
+  </a>
+
+  <nav aria-label="Hauptnavigation">
+
+   <a href="index.html" aria-current="page">
+    Startseite
+   </a>
+
+   <a href="Kundenkonto.html">
+    Demo-Anfrage
+   </a>
+
+   <a href="Kundenkonto.html">Mein Kundenkonto</a>
+
+   <a href="#leistungen">Leistungen</a>
+
+   <a href="#bewertungen">Bewertungen</a>
+
+   <a href="#ablauf">
+    So funktioniert's
+   </a>
+
+   <a href="#faq">FAQ</a>
+
+   <a class="partner-tab" href="Partner.html">
+    Partnerbereich
+   </a>
+
+  </nav>
+
+ </div>
+
+</header>
+
+
+<main id="main">
+
+<!-- STARTBEREICH -->
+
+<section class="hero">
+
+ <div class="wrap">
+
+  <h1>
+   Handwerker-Notdienst online finden.
+  </h1>
+
+  <p>
+   Testen Sie, wie Sie in Ihrer Region passende Handwerksbetriebe finden, Notdienstangebote vergleichen und einen Auftrag online auswählen können.
+  </p>
+
+  <a class="btn" href="Kundenkonto.html">
+   Demo-Anfrage starten
+  </a>
+
+ </div>
+
+</section>
+
+
+<!-- NOTDIENST -->
+
+<section class="wrap emergency" aria-label="Notdienst">
+
+ <div class="emergency-card">
+
+  <div>
+
+   <h2>Notdienst-Anfrage ausprobieren</h2>
+
+   <p>
+    Testen Sie die Angebotsvermittlung mit fiktiven Daten. Bei einem echten Notfall nutzen Sie diese Demo nicht.
+   </p>
+
+  </div>
+
+  <a class="btn white" href="Kundenkonto.html">
+   Kostenlos testen
+  </a>
+
+ </div>
+
+</section>
+
+
+<section class="review-section" id="bewertungen" aria-labelledby="reviewHeading">
+ <div class="wrap">
+  <h2 id="reviewHeading">So bewerten Kunden Notdienst24</h2>
+  <p class="review-section-intro">Hier bewerten Kunden unsere Vermittlung: Notdienst24. Zusätzlich geben sie an, ob ihr Problem gelöst wurde. Alle Angaben stammen aus abgeschlossenen Demo-Aufträgen.</p>
+  <div id="reviewStatus" class="review-empty" role="status">Bewertungen werden geladen …</div>
+  <div id="reviewContent" hidden>
+   <div class="review-overview">
+    <div class="review-metric">
+     <div class="review-score"><span id="reviewAverage"></span><small> / 5</small></div>
+     <div class="review-score-info">
+      <div id="reviewStars" class="review-stars" aria-hidden="true">★★★★★<span id="reviewStarsFill" class="review-stars-fill">★★★★★</span></div>
+      <p class="review-count" id="reviewCount"></p>
+     </div>
+    </div>
+    <div class="review-metric">
+     <div id="reviewSolvedPercent" class="review-problem-number"></div>
+     <div>
+      <p class="review-problem-label">Problem gelöst</p>
+      <p class="review-problem-caption" id="reviewSolvedCount"></p>
+     </div>
+    </div>
+   </div>
+   <div id="publicReviewList" class="public-review-grid"></div>
+   <p id="publicReviewListNote" class="review-list-note" hidden></p>
+  </div>
+  <noscript><p class="review-empty">Bitte JavaScript aktivieren, um die Bewertungen abzurufen.</p></noscript>
+ </div>
+</section>
+
+<section class="section" id="leistungen">
+<div class="wrap">
+<h2>Handwerker und Notdienst-Gewerke</h2>
+<p class="section-intro">Diese Gewerke können Sie in der Demo auswählen. Es wird keine tatsächliche Verfügbarkeit eines Betriebs zugesichert.</p>
+<div class="cards">
+<article class="card"><h3>Elektriker</h3><p>Fiktive Störungen an Elektroinstallationen, Licht oder Stromversorgung anfragen.</p></article>
+<article class="card"><h3>Sanitär</h3><p>Beispielanfragen rund um Wasserleitungen, Abflüsse und Sanitärinstallationen.</p></article>
+<article class="card"><h3>Heizung</h3><p>Eine simulierte Heizungsstörung an einen passenden Partner melden.</p></article>
+<article class="card"><h3>Schlüsseldienst</h3><p>Notdienstangebote für eine fiktive Türöffnung vergleichen.</p></article>
+<article class="card"><h3>Schreiner</h3><p>Beispielaufträge für Türen, Fenster und Holzarbeiten erstellen.</p></article>
+<article class="card"><h3>Weitere Gewerke</h3><p>Weitere fiktive handwerkliche Probleme zur Vermittlung einstellen.</p></article>
+</div>
+</div>
+</section>
+
+<!-- SO FUNKTIONIERT NOTDIENST 24 -->
+
+<section class="section" id="ablauf">
+
+ <div class="wrap">
+
+  <h2>So funktioniert Notdienst 24</h2>
+
+  <div class="cards">
+
+   <article class="card">
+
+    <h3>1. Auftrag beschreiben</h3>
+
+    <p>
+     Gewerk, Postleitzahl und Problem angeben. Anschließend die Kontaktfelder mit selbst gewählten Testdaten ausfüllen.
+    </p>
+
+   </article>
+
+
+   <article class="card">
+
+    <h3>2. Handwerker suchen</h3>
+
+    <p>
+     Passende freigeschaltete Online-Partner können ein Angebot mit Preis und Ankunftszeit abgeben.
+    </p>
+
+   </article>
+
+
+   <article class="card">
+
+    <h3>3. Auftrag bestätigen</h3>
+
+    <p>
+     Angebote vergleichen und einen Testauftrag im Kundenkonto bestätigen.
+    </p>
+
+   </article>
+
+  </div>
+
+ </div>
+
+</section>
+
+
+<!-- PARTNERBEREICH -->
+
+<section class="section partner-section" id="partner">
+
+ <div class="wrap partner-grid">
+
+  <div>
+
+   <h2>
+    Für Handwerker und Partnerbetriebe
+   </h2>
+
+   <p>
+    Testen Sie den Partnerbereich von Notdienst 24
+    und erhalten Sie passende Demo-Anfragen
+    für Ihr Gewerk und Ihr Einsatzgebiet. Nutzen Sie ausschließlich fiktive Betriebsdaten.
+   </p>
+
+   <p>
+    Sie haben bereits einen Zugang?
+    Melden Sie sich im Partnerbereich an.
+    Vorab eingerichtete Testpartner können dort ihre Betriebsdaten erfassen.
+   </p>
+
+   <div class="actions">
+
+    <a class="btn red" href="Partner.html">
+     Zum Partnerbereich
+    </a>
+
+   </div>
+
+  </div>
+
+
+  <div class="partner-benefits">
+
+   <h3>Ihr Partner-Dashboard</h3>
+
+   <ul>
+
+    <li>
+     <span class="check" aria-hidden="true">✓</span>
+     Partner-Testzugang
+    </li>
+
+    <li>
+     <span class="check" aria-hidden="true">✓</span>
+     Verfügbarkeit selbst einstellen
+    </li>
+
+    <li>
+     <span class="check" aria-hidden="true">✓</span>
+     Passende Aufträge annehmen
+    </li>
+
+    <li>
+     <span class="check" aria-hidden="true">✓</span>
+     Aufträge bearbeiten und abschließen
+    </li>
+
+    <li>
+     <span class="check" aria-hidden="true">✓</span>
+     Auftragshistorie einsehen
+    </li>
+
+   </ul>
+
+  </div>
+
+ </div>
+
+</section>
+
+<section class="section" id="faq">
+<div class="wrap faq">
+<h2>Häufige Fragen zum Handwerker-Notdienst</h2>
+<details><summary>Kostet eine Anfrage etwas?</summary><p>Nein. In der Demo ist die Anfrage kostenlos. Vermittlungsgebühr und Handwerkerkosten sind Testbeträge; es erfolgt keine echte Abbuchung.</p></details>
+<details><summary>Welche Handwerker erhalten eine Anfrage?</summary><p>Die Demo berücksichtigt das gewählte Gewerk, die Postleitzahl, freigeschaltete Partner und deren Online-Status. Nur passende Betriebe können ein gültiges Angebot abgeben.</p></details>
+<details><summary>Wie lange dauert die Suche?</summary><p>Sie haben 30 Minuten Zeit, Angebote zu vergleichen und eines auszuwählen. Ohne Bestätigung endet die Suche automatisch. Es gibt keine Verlängerung.</p></details>
+<details><summary>Wie werden die Angebote sortiert?</summary><p>Standardmäßig nach dem berechneten Gesamtpreis für eine Arbeitsstunde einschließlich Vermittlungsgebühr, alternativ nach Ankunftszeit. Sie wählen selbst aus. Es gibt keine bezahlte Vorplatzierung in dieser Demo.</p></details>
+<details><summary>Ist Notdienst 24 selbst ein Handwerksbetrieb?</summary><p>Nein. Das Konzept zeigt eine Vermittlungsplattform. Im Demobetrieb kommen weder echte Vermittlungs- noch Handwerkerverträge zustande.</p></details>
+<details><summary>Welche Daten darf ich eingeben?</summary><p>Nur fiktive Testdaten. Adresse, Name, Telefonnummer und E-Mail-Adresse geben Sie selbst in das Formular ein. Geben Sie auch im Freitext keine echten personenbezogenen Daten ein. Weitere Informationen im <a style="text-decoration:underline" href="Rechtliches.html#datenschutz">Datenschutz</a>.</p></details>
+</div>
+</section>
+
+</main>
+
+
+<!-- FUSSBEREICH -->
+
+<footer>
+ <div class="footer-inner">
+  <nav class="legal-links" aria-label="Rechtliche Informationen">
+   <a href="Rechtliches.html#impressum">Impressum</a>
+   <a href="Rechtliches.html#datenschutz">Datenschutz</a>
+   <a href="Rechtliches.html#agb">AGB</a>
+   <a href="Rechtliches.html#widerruf">Widerruf</a>
+   <a href="Rechtliches.html#kontakt">Kontakt</a>
+  </nav>
+  <div class="footer-bottom">
+   <p>Notdienst 24 · Konzeptdemo. Sämtliche Rechtsangaben sind Muster.</p>
+   <a class="footer-admin" href="Verwaltung.html">Admin-Zugang</a>
+  </div>
+ </div>
+</footer>
+
+<script src="./nd24-online-config.js?v=online-test-v1"></script>
+<script src="./index.js?v=online-test-v1"></script>
+
+</body>
+</html>

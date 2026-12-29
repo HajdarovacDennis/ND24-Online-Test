@@ -1,0 +1,35 @@
+#nd24EmailComplaintPanel[hidden]{display:none!important}
+#nd24EmailComplaintPanel{min-width:0}
+#nd24EmailComplaintPanel .nd24-e-heading{margin-bottom:14px}
+#nd24EmailComplaintPanel .nd24-e-card{border:1px solid var(--line,#d5dae2);border-radius:11px;padding:17px;margin-top:12px;min-width:0;display:grid;gap:12px}
+#nd24EmailComplaintPanel .nd24-e-card-head,#nd24EmailComplaintPanel .nd24-e-mail{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#nd24EmailComplaintPanel .nd24-e-card-head>div,#nd24EmailComplaintPanel .nd24-e-mail>div{flex:1;min-width:0;overflow-wrap:anywhere}
+#nd24EmailComplaintPanel h3{margin:0 0 3px;font-size:17px;line-height:1.35}
+#nd24EmailComplaintPanel h4{font-size:14px;margin:0 0 6px}
+#nd24EmailComplaintPanel p{margin:0;overflow-wrap:anywhere}
+#nd24EmailComplaintPanel .nd24-e-description,#nd24EmailComplaintPanel .nd24-e-text{white-space:pre-wrap;overflow-wrap:anywhere}
+#nd24EmailComplaintPanel .nd24-e-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 24px;margin:0}
+#nd24EmailComplaintPanel .nd24-e-field{min-width:0}
+#nd24EmailComplaintPanel dt{font-size:12px;color:var(--muted,#667085)}
+#nd24EmailComplaintPanel dd{margin:0;font-size:14px;overflow-wrap:anywhere}
+#nd24EmailComplaintPanel .nd24-e-detail{border-top:1px solid var(--line,#d5dae2);padding-top:12px;min-width:0}
+#nd24EmailComplaintPanel .nd24-e-detail[open]>summary{margin-bottom:12px}
+#nd24EmailComplaintPanel .nd24-e-detail h4{margin-top:12px}
+#nd24EmailComplaintPanel .nd24-e-attention{background:#fff1d2;color:#854d0e;border-radius:8px;padding:10px 12px;font-size:14px}
+#nd24EmailComplaintPanel .nd24-e-detail .nd24-e-attention{margin-top:12px}
+#nd24EmailComplaintPanel .nd24-e-mails{border-top:1px solid var(--line,#d5dae2);padding-top:12px}
+#nd24EmailComplaintPanel .nd24-e-mail{border-bottom:1px solid var(--line,#d5dae2);padding:10px 0}
+#nd24EmailComplaintPanel .nd24-e-mail:last-child{border-bottom:0;padding-bottom:0}
+#nd24EmailComplaintPanel .nd24-e-small{font-size:12px}
+#nd24EmailComplaintPanel .nd24-e-empty{padding:10px 0}
+#nd24EmailComplaintPanel>.nd24-e-small{margin-top:12px}
+@media(max-width:600px){#nd24EmailComplaintPanel .nd24-e-fields{grid-template-columns:minmax(0,1fr)}#nd24EmailComplaintPanel .nd24-e-card{padding:13px}#nd24EmailComplaintPanel .toolbar{width:100%}#nd24EmailComplaintPanel .toolbar select,#nd24EmailComplaintPanel .toolbar button{width:100%}#nd24EmailComplaintPanel .nd24-e-card-head>div{flex-basis:100%}#nd24EmailComplaintPanel .nd24-e-mail>div{flex-basis:100%}}
+
+#nd24EmailComplaintPanel .nd24-e-review{border-top:1px solid var(--line,#d5dae2);padding-top:12px;display:grid;gap:10px;min-width:0}
+#nd24EmailComplaintPanel .nd24-e-review h4{margin:0}
+#nd24EmailComplaintPanel .nd24-e-review label{font-weight:600;font-size:14px}
+#nd24EmailComplaintPanel .nd24-e-review textarea{box-sizing:border-box;width:100%;min-height:100px;resize:vertical;font:inherit;color:inherit;background:var(--card,#fff);border:1px solid var(--line,#d5dae2);border-radius:8px;padding:10px}
+#nd24EmailComplaintPanel .nd24-e-review button{justify-self:start;max-width:100%;white-space:normal}
+#nd24EmailComplaintPanel .nd24-e-followup{border-left:3px solid var(--line,#d5dae2);padding:10px;margin:6px 0}
+#nd24EmailComplaintPanel .nd24-e-detail button{margin-top:10px;white-space:normal;max-width:100%}
+@media(max-width:600px){#nd24EmailComplaintPanel .nd24-e-review button{width:100%}}

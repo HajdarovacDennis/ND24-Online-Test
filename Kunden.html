@@ -1,0 +1,487 @@
+
+<!doctype html>
+<html lang="de">
+<head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; connect-src 'self' https://uuajrwzfqktrgxpwfuam.supabase.co wss://uuajrwzfqktrgxpwfuam.supabase.co; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<link rel="stylesheet" href="./nd24-local-test.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Handwerker-Angebote anfragen | Notdienst 24 – Demo</title>
+<meta name="description" content="Notdienst 24 testen: Gewerk und Postleitzahl auswählen, fiktive Handwerker-Angebote vergleichen und eine Beauftragung simulieren.">
+<meta name="robots" content="noindex,nofollow">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="de_DE">
+<meta property="og:site_name" content="Notdienst 24 – Konzeptdemo">
+<meta property="og:title" content="Handwerker-Angebote anfragen | Notdienst 24 – Demo">
+<meta property="og:description" content="Notdienst 24 testen: Gewerk und Postleitzahl auswählen, fiktive Handwerker-Angebote vergleichen und eine Beauftragung simulieren.">
+<meta name="theme-color" content="#17212b">
+<link rel="stylesheet" href="./global.css">
+<link rel="stylesheet" href="./kunden.css?v=20261228-konto-gate">
+</head>
+
+<body>
+<aside class="nd24-local-banner"><strong>ONLINE-TEST · Nur fiktive Daten · Keine echten Zahlungen</strong></aside>
+<a class="skip-link" href="#main">Zum Inhalt springen</a>
+<div class="demo-banner" role="note">Konzeptdemo · Keine echten Notdienste, Aufträge oder Zahlungen · Nur Testdaten verwenden</div>
+
+<header>
+ <div class="head">
+  <a class="logo" href="index.html">NOTDIENST <span>24</span></a>
+  <nav aria-label="Hauptnavigation">
+   <a href="index.html">Zur Startseite</a>
+   <a href="Kundenkonto.html">Mein Kundenkonto</a>
+  </nav>
+ </div>
+</header>
+
+<main class="wrap" id="main">
+
+<p id="notice" class="notice" role="status" hidden></p>
+<section class="customer-push-panel" id="customerPushPanel" aria-labelledby="customerPushHeading" hidden>
+ <div class="push-header"><div class="customer-push-icon" aria-hidden="true">🔔</div><div>
+  <h2 id="customerPushHeading">Nachricht erhalten, sobald ein Angebot vorliegt</h2>
+  <p id="customerPushDetail"></p>
+ </div></div>
+ <p class="push-note" id="customerPushNote">Freiwillig: Wir speichern das technische Push-Abonnement zur Anfrage auf dem Server für die Zustellung und den geheimen Anfragezugang auf diesem Gerät. Die Seite nutzt ihn zum Wiederöffnen für höchstens 24 Stunden und entfernt den abgelaufenen Zugang beim nächsten Seitenaufruf. Der Browser-Push-Dienst (z. B. Apple, Google oder Mozilla) übermittelt die Nachricht. Aktivieren Sie dies nur auf Ihrem eigenen Gerät. Sie können Push für diese Anfrage jederzeit ausschalten; abgelaufene Gerätedaten werden serverseitig anschließend bereinigt.</p>
+ <div class="push-actions">
+  <button type="button" class="btn" id="customerPushEnable">Benachrichtigungen aktivieren</button>
+  <button type="button" class="btn outline" id="customerPushDisable" hidden>Benachrichtigungen ausschalten</button>
+ </div>
+ <p id="customerPushMessage" role="status" hidden></p>
+</section>
+
+<!-- ANFRAGEFORMULAR -->
+
+<section class="panel" id="formPanel">
+
+<h1>Notdienst anfordern</h1>
+
+<p class="muted">
+ Beschreiben Sie Ihr Anliegen, geben Sie Ihre Kontaktdaten (Testdaten) ein und vergleichen Sie passende Angebote innerhalb von 30 Minuten.
+</p>
+
+<div id="guestChoice" hidden class="account-choice">
+ <div><strong>Ohne Konto anfragen</strong><p>Nur vorab eingerichtete Testkonten können Anfragen erstellen.</p></div>
+ <a href="Kundenkonto.html">Mit Kundenkonto anmelden</a>
+</div>
+<div id="accountChoice" class="account-choice" hidden>
+ <div><strong>Mit Kundenkonto anfragen</strong><p id="accountStatus" role="status">Kundendaten werden geladen …</p></div>
+ <div><a href="Kundenkonto.html">Mein Kundenkonto</a></div>
+</div>
+
+<details id="previousRequests" class="previous-requests" hidden>
+ <summary>Frühere Anfragen in diesem Tab</summary>
+ <p class="muted">Eine neue Anfrage beendet frühere Aufträge oder laufende Suchen nicht. Sie können hier zu einer früheren Anfrage zurückkehren. Die Zugänge bleiben nur in diesem Browser-Tab erhalten.</p>
+ <div id="previousRequestList"></div>
+</details>
+
+<form id="requestForm" autocomplete="off">
+
+<section class="request-block" aria-labelledby="requestProblemHeading">
+<h2 id="requestProblemHeading">Ihr Anliegen</h2>
+<fieldset id="tradeChoices" class="trade-choices" tabindex="-1" aria-describedby="tradeError">
+ <legend>Gewerk auswählen *</legend>
+ <div class="trade-grid">
+  <label class="trade-tile">
+   <input type="radio" name="trade-choice" value="Elektriker" required>
+   <span class="trade-text"><strong>Elektriker</strong><small>Strom, Licht und Elektrik</small></span>
+  </label>
+  <label class="trade-tile">
+   <input type="radio" name="trade-choice" value="Sanitär" required>
+   <span class="trade-text"><strong>Sanitär</strong><small>Wasser, Abfluss und Leitungen</small></span>
+  </label>
+  <label class="trade-tile">
+   <input type="radio" name="trade-choice" value="Heizung" required>
+   <span class="trade-text"><strong>Heizung</strong><small>Heizungsstörung und Warmwasser</small></span>
+  </label>
+  <label class="trade-tile">
+   <input type="radio" name="trade-choice" value="Schlüsseldienst" required>
+   <span class="trade-text"><strong>Schlüsseldienst</strong><small>Türöffnung und Schloss</small></span>
+  </label>
+  <label class="trade-tile">
+   <input type="radio" name="trade-choice" value="Schreiner" required>
+   <span class="trade-text"><strong>Schreiner</strong><small>Türen, Fenster und Holz</small></span>
+  </label>
+  <label class="trade-tile">
+   <input type="radio" name="trade-choice" value="Sonstiges" required>
+   <span class="trade-text"><strong>Sonstiges</strong><small>Weitere handwerkliche Anliegen</small></span>
+  </label>
+ </div>
+ <p class="field-error" id="tradeError" aria-live="polite" hidden></p>
+</fieldset>
+<select id="trade" hidden tabindex="-1" aria-hidden="true">
+<option value="">Bitte auswählen</option>
+<option>Elektriker</option>
+<option>Sanitär</option>
+<option>Heizung</option>
+<option>Schlüsseldienst</option>
+<option>Schreiner</option>
+<option>Sonstiges</option>
+</select>
+<div class="field full">
+<label for="problem">Was ist passiert? *</label>
+<textarea id="problem" aria-describedby="problemError"
+ required
+ maxlength="3000"
+ placeholder="Beispiel: Eine Lampe funktioniert nicht mehr."></textarea>
+<p class="field-error" id="problemError" aria-live="polite" hidden></p>
+
+<span class="help">
+ Nur fiktive Probleme beschreiben. Keine echten Namen, Adressen, Telefonnummern oder sonstigen personenbezogenen Daten eingeben. Passende Demo-Partner können die Problembeschreibung vor der Auswahl sehen.
+</span>
+</div>
+</section>
+
+<section class="request-block" aria-labelledby="requestLocationHeading">
+<h2 id="requestLocationHeading">Einsatzort</h2>
+<div id="addressCheckStatus" class="address-check-status" tabindex="-1" role="status" aria-live="polite" hidden></div>
+<div class="grid address-grid">
+<div class="field">
+<label for="address">Straße und Hausnummer *</label>
+<input id="address" aria-describedby="addressError addressCheckStatus"
+ required
+ maxlength="250"
+ autocomplete="off" placeholder="Fiktiver Testweg 1">
+<p class="field-error" id="addressError" aria-live="polite" hidden></p>
+</div>
+<div class="field">
+<label for="plz">Postleitzahl *</label>
+<input id="plz" aria-describedby="plzError addressCheckStatus"
+ required
+ inputmode="numeric"
+ pattern="[0-9]{5}"
+ maxlength="5"
+ autocomplete="off"
+ placeholder="z. B. 80331">
+<p class="field-error" id="plzError" aria-live="polite" hidden></p>
+</div>
+</div>
+<p class="help">Online-Sandbox: Verwenden Sie Fiktiver Testweg 1 (oder eine andere Test-Hausnummer) und eine fünfstellige PLZ. Es findet kein externer Adressabgleich statt. Die fiktive Adresse muss ausdrücklich bestätigt werden.</p>
+<div id="addressConfirmChoice" class="address-confirm-choice" hidden>
+ <input type="checkbox" id="addressConfirmed">
+ <label for="addressConfirmed">Ich habe Straße, Hausnummer und PLZ geprüft und bestätige, dass diese Angaben richtig sind. Die Adresse bleibt als nicht automatisch verifiziert gekennzeichnet.</label>
+</div>
+</section>
+
+<section class="request-block" aria-labelledby="requestContactHeading">
+<h2 id="requestContactHeading">Ihre Kontaktdaten</h2>
+<p class="help" id="contactHelp">Geben Sie Ihre selbst gewählten Testdaten ein. Bitte verwenden Sie keine echten personenbezogenen Daten.</p>
+<div class="grid">
+<div class="field">
+<label for="name">Vor- und Nachname *</label>
+<input id="name" aria-describedby="nameError"
+ required
+ maxlength="120"
+ autocomplete="off">
+<p class="field-error" id="nameError" aria-live="polite" hidden></p>
+</div>
+<div class="field">
+<label for="phone">Telefon *</label>
+<input id="phone" aria-describedby="phoneError phoneHelp"
+ required
+ maxlength="40"
+ type="tel"
+ autocomplete="off"
+ placeholder="z. B. 089 99998 000">
+<p class="field-error" id="phoneError" aria-live="polite" hidden></p>
+<span id="phoneHelp" class="help">Mit Vorwahl oder internationalem Ländercode. Die SMS-Bestätigung ist in der Demo noch nicht aktiv.</span>
+</div>
+<div class="field full">
+<label for="email">E-Mail *</label>
+<input id="email" aria-describedby="emailError"
+ required
+ maxlength="254"
+ type="email"
+ autocomplete="off">
+<p class="field-error" id="emailError" aria-live="polite" hidden></p>
+</div>
+</div>
+</section>
+
+<p class="demo">
+ Die Angebotsanfrage ist kostenlos. Angezeigte Preise sind Testbeträge. Der Sandbox-Checkout erfolgt ausschließlich im Kundenkonto, ohne echte Abbuchung.
+</p>
+
+<section class="legal-box" aria-labelledby="legalTitle">
+<h2 id="legalTitle">AGB und Datenschutz</h2>
+<p class="help">Lesen Sie die Rechtstexte direkt hier, ohne die Anfrage zu verlassen. Ihre Eingaben bleiben beim Schließen erhalten.</p>
+<div class="check">
+<input type="checkbox" id="agbAccepted" aria-describedby="agbAcceptedError" required>
+<div><label for="agbAccepted">Ich akzeptiere die Demo-AGB. *</label> <a href="Rechtliches.html#agb" data-legal-section="agb">AGB lesen</a><p class="field-error" id="agbAcceptedError" aria-live="polite" hidden></p></div>
+</div>
+<div class="check">
+<input type="checkbox" id="privacyAcknowledged" aria-describedby="privacyAcknowledgedError" required>
+<div><label for="privacyAcknowledged">Ich habe die Datenschutzhinweise zur Kenntnis genommen. *</label> <a href="Rechtliches.html#datenschutz" data-legal-section="datenschutz">Datenschutz lesen</a><p class="field-error" id="privacyAcknowledgedError" aria-live="polite" hidden></p></div>
+</div>
+<p class="help">Die Bestätigungen werden mit Zeitstempel und Textversion zur Demo-Anfrage gespeichert. Die Kenntnisnahme ist keine pauschale Einwilligung in zusätzliche Datenverarbeitungen.</p>
+</section>
+
+<p id="requestFormFeedback" class="notice" role="alert" tabindex="-1" hidden></p>
+<button class="btn"
+ type="submit"
+ id="submitRequest">
+ Kostenlose Demo-Anfrage absenden
+</button>
+
+</form>
+</section>
+
+
+<!-- SAMMELPHASE UND ANGEBOTSLISTE -->
+
+<section class="panel" id="waiting" hidden>
+
+<div class="status">
+
+<h1 id="searchTitle">
+ Wir sammeln Angebote
+</h1>
+
+<p class="muted" id="searchText">
+ Passende Handwerksbetriebe können Ihnen während der 30-minütigen Suchzeit Angebote senden.
+</p>
+
+<div class="timer" id="timer">--:--</div>
+
+<p class="muted" id="timerLabel">
+ Verbleibende Suchzeit
+</p>
+
+</div>
+
+<div id="cancelListBox" hidden>
+<button type="button" class="btn outline" id="cancelList">Anfrage abbrechen</button>
+<p class="mini">Alle Angebote verfallen. Es entstehen keine Kosten.</p>
+<p role="alert" id="cancelListError" hidden></p>
+</div>
+
+<div class="bar" id="offerBar">
+
+<h2 id="offerCount">0 Angebote</h2>
+
+<fieldset class="sort-choices" id="sortChoices">
+ <legend>Sortieren nach</legend>
+ <div class="sort-grid">
+  <label class="sort-choice"><input type="radio" name="sort-choice" value="price" checked>Preis (1 Stunde)</label>
+  <label class="sort-choice"><input type="radio" name="sort-choice" value="arrival">Ankunft</label>
+ </div>
+</fieldset>
+<select id="sort" hidden tabindex="-1" aria-hidden="true">
+<option value="price">Preis (1 Stunde)</option>
+<option value="arrival">Ankunft</option>
+</select>
+
+</div>
+
+<div class="offerGrid" id="offerList"></div>
+
+<p class="mini">
+ Die Liste enthält passende und verfügbare Demo-Partner mit gültigen Angeboten. Standardmäßig wird nach dem berechneten Gesamtpreis für eine Arbeitsstunde sortiert; alternativ nach Ankunftszeit. Bei Gleichstand bleibt die übermittelte Reihenfolge erhalten.
+ Sie können ein Angebot sofort auswählen
+ oder weitere Angebote abwarten.
+ Ohne aktivierte Push-Mitteilungen lassen Sie diese Seite bitte geöffnet.
+ Nur Testdaten verwenden.
+</p>
+
+</section>
+
+
+<!-- ANGEBOT BESTÄTIGEN -->
+
+<section class="panel" id="found" hidden>
+
+<h1>Ausgewähltes Angebot</h1>
+
+<p class="muted">
+ Die Beauftragung und Auftragsverfolgung erfolgen in Ihrem Kundenkonto.
+</p>
+
+<p class="mini" id="confirmTime"></p>
+
+<div id="selectedOffer"></div>
+
+<section class="checkout-gate" aria-labelledby="checkoutHeading">
+<h2 id="checkoutHeading">Im Kundenkonto fortfahren</h2>
+<p id="checkoutStatus" role="status">Die Beauftragung erfolgt im Kundenkonto.</p>
+<button class="btn" type="button" id="checkoutConnect" disabled>Zum Kundenkonto</button>
+<p class="mini">Die Suchzeit läuft auch während der Anmeldung weiter.</p>
+</section>
+<div class="actions">
+<button class="btn outline" type="button" id="back">
+ Zurück zu den Angeboten
+</button>
+
+</div>
+
+<div id="cancelReviewBox" hidden>
+<button type="button" class="btn outline" id="cancelReview">Anfrage abbrechen</button>
+<p class="mini">Alle Angebote verfallen. Es entstehen keine Kosten.</p>
+<p role="alert" id="cancelReviewError" hidden></p>
+</div>
+
+</section>
+
+
+<!-- AUFTRAG ABGESCHLOSSEN -->
+
+<section class="panel" id="done" hidden>
+
+<h1 id="doneTitle"></h1>
+
+<p id="doneText"></p>
+
+<section id="completionCard" class="completion-card" data-stage="planned" data-reviewed="false" aria-labelledby="completionTitle" hidden>
+ <div class="completion-hero">
+  <div>
+   <div id="completionKicker" class="completion-kicker">Auftrag bestätigt</div>
+   <div role="status" aria-live="polite">
+    <h2 id="completionTitle">Ihr Einsatz ist geplant</h2>
+    <p id="completionText">Der Partnerbetrieb ist beauftragt.</p>
+   </div>
+   <div id="completionEta" class="completion-eta" hidden></div>
+  </div>
+  <figure class="completion-art">
+   <div class="service-scene" aria-hidden="true">
+    <div class="scene-cloud"></div><div class="scene-cloud right"></div>
+    <div class="scene-houses"><i class="scene-house"></i><i class="scene-house"></i><i class="scene-house"></i><i class="scene-house"></i></div>
+    <div class="scene-road"></div><div class="scene-speed"></div>
+    <div class="service-van">
+     <i class="van-cargo"></i><i class="van-cab"></i><i class="van-window"></i>
+     <i class="van-decal"></i><span class="van-brand">NOTDIENST <b>24</b></span>
+     <i class="van-handle"></i><i class="van-headlight"></i><i class="van-bumper"></i>
+     <i class="van-wheel back"></i><i class="van-wheel front"></i>
+    </div>
+    <div class="scene-work"></div><div class="scene-finish"><i class="scene-check"></i></div>
+   </div>
+   <figcaption id="completionArtCaption">Symbolische Darstellung · keine Live-Ortung</figcaption>
+  </figure>
+ </div>
+ <ol class="completion-steps" aria-label="Auftragsfortschritt">
+  <li id="stepConfirmed" class="completion-step is-current" aria-current="step"><i aria-hidden="true">1</i><span>Bestätigt</span></li>
+  <li id="stepWorking" class="completion-step"><i aria-hidden="true">2</i><span>In Bearbeitung</span></li>
+  <li id="stepCompleted" class="completion-step"><i aria-hidden="true">3</i><span>Abgeschlossen</span></li>
+ </ol>
+ <div class="completion-footer">
+  <a class="btn secondary" id="completionLink" href="Kundenkonto.html">Auftrag im Kundenkonto speichern (freiwillig)</a>
+ </div>
+</section>
+<div id="donePartner"></div>
+
+
+<div class="actions">
+
+<button class="btn secondary" type="button" id="newRequest">
+ Neue Anfrage starten
+</button>
+
+<a class="btn" href="index.html">
+ Zur Startseite
+</a>
+
+</div>
+
+</section>
+
+</main>
+<footer><div class="footer-inner"><nav class="legal-links" aria-label="Rechtliche Informationen"><a href="Rechtliches.html#impressum" data-legal-section="impressum">Impressum</a>
+<a href="Rechtliches.html#datenschutz" data-legal-section="datenschutz">Datenschutz</a>
+<a href="Rechtliches.html#agb" data-legal-section="agb">AGB</a>
+<a href="Rechtliches.html#widerruf" data-legal-section="widerruf">Widerruf</a>
+<a href="Rechtliches.html#kontakt" data-legal-section="kontakt">Kontakt</a></nav><p>Notdienst 24 · Konzeptdemo. Sämtliche Rechtsangaben sind Muster.</p></div></footer>
+
+
+<dialog id="legalDialog" class="legal-dialog" aria-labelledby="legalDialogTitle">
+ <div class="legal-dialog-head">
+  <h2 id="legalDialogTitle">Rechtliche Informationen</h2>
+  <button type="button" id="legalCloseTop" class="legal-close" aria-label="Rechtstext schließen">×</button>
+ </div>
+ <div id="legalDialogBody" class="legal-dialog-body" tabindex="0"></div>
+ <div class="legal-dialog-foot">
+  <button type="button" id="legalCloseBottom" class="btn">Zurück zur Anfrage</button>
+ </div>
+</dialog>
+<template id="legalTemplate-impressum" data-title="Impressum (Muster)">
+<p>Beispielangaben zur Anbieterkennzeichnung nach § 5 DDG. Keine dieser Unternehmensangaben bezeichnet einen tatsächlichen Anbieter.</p>
+<dl>
+<dt>Anbieter und Rechtsform</dt><dd>Notdienst 24 GmbH (fiktiv, nicht gegründet)</dd>
+<dt>Anschrift</dt><dd>Musterstraße 1, 00000 Musterstadt, Deutschland (fiktiv)</dd>
+<dt>Vertretungsberechtigte Person</dt><dd>Max Muster (fiktiv)</dd>
+<dt>Kontakt</dt><dd>kontakt@example.invalid · Telefon: 0000000000 (nicht erreichbar)</dd>
+<dt>Registergericht und Registernummer</dt><dd>Amtsgericht Musterstadt, HRB 00000 (fiktiv, nicht vergeben)</dd>
+<dt>USt-IdNr. / Wirtschafts-Identifikationsnummer</dt><dd>DE000000000 (ungültige Musterangabe, nicht vergeben)</dd>
+<dt>Aufsichtsbehörde, sofern erforderlich</dt><dd>Vor Produktivstart zu prüfen</dd>
+</dl>
+<h3>Verbraucherstreitbeilegung</h3>
+<p>Im Demobetrieb werden keine Verbraucherverträge geschlossen. Die tatsächliche Teilnahmebereitschaft oder Verpflichtung zur Verbraucherschlichtung und gegebenenfalls die zuständige Stelle sind vor einem Produktivstart nach dem VSBG zu klären und hier einzutragen.</p>
+<h3>Inhalte und Rechte</h3>
+<p>Die Inhalte zeigen eine fiktive Vermittlungsplattform. Angebote, Preise und Verfügbarkeiten sind Demo-Daten und keine Aussagen über tatsächliche Unternehmen. Gesetzliche Ansprüche und Haftung bleiben unberührt.</p>
+</template>
+<template id="legalTemplate-datenschutz" data-title="Datenschutzhinweise (Muster und technische Beschreibung)">
+<p class="version">Textversion: nd24-demo-datenschutz-2026-12-26-v3</p>
+<p>Die folgenden Informationen beschreiben die vorgesehenen Datenverarbeitungen in dieser Demo. Auch bei einer Demo können beim technischen Zugriff personenbezogene Daten entstehen. Diese Darstellung ersetzt keine vollständige, auf die tatsächlichen Verhältnisse abgestimmte Information nach Art. 13 und 14 DSGVO.</p>
+<h3>1. Verantwortliche Stelle</h3>
+<p>Notdienst 24 GmbH, Musterstraße 1, 00000 Musterstadt, datenschutz@example.invalid (alles fiktiv, nicht erreichbar). Die tatsächliche verantwortliche Stelle, ihre Kontaktdaten und gegebenenfalls Kontaktdaten eines Datenschutzbeauftragten sind vor Verwendung echter Daten einzutragen.</p>
+<h3>2. Website-Aufruf und technische Bereitstellung</h3>
+<p>Die Demo-Seiten werden über GitHub Pages bereitgestellt. Beim Seitenabruf können technische Zugriffsdaten wie IP-Adresse, Zeitpunkt, Browserinformationen und angeforderte Ressourcen vom Hostingdienst verarbeitet werden. Die Kundenseite lädt die Supabase-JavaScript-Bibliothek von jsDelivr; dabei kann auch dieser Dienst Zugriffsdaten erhalten.</p>
+<p>Für den technischen Betrieb, Fehlerdiagnose und Schutz der Website kommt abhängig von der tatsächlichen Verarbeitung insbesondere Art. 6 Abs. 1 lit. f DSGVO in Betracht. Das konkret verfolgte berechtigte Interesse, die tatsächlichen Anbieter, vertraglichen Rollen und Speicherfristen müssen noch festgelegt beziehungsweise überprüft werden.</p>
+<h3>3. Fiktive Anfragen und Angebotssuche</h3>
+<p>Die Demo speichert die ausgewählte Postleitzahl, das Gewerk, die fiktive Problembeschreibung, den Zeitpunkt, den Bearbeitungsverlauf und die vom Kunden eingegebenen Kontaktdaten (Name, E-Mail, Telefonnummer und Straße mit Hausnummer). Im Demobetrieb sind diese Felder frei ausfüllbar, aber ausschließlich mit selbst gewählten fiktiven Testangaben zu befüllen. Passende freigeschaltete Online-Partner können Gewerk, PLZ und Problembeschreibung sehen. Bei Auswahl und Bestätigung eines Angebots wird der simulierte Auftrag dem gewählten Partner zugeordnet. Im Rahmen der Auftragsbearbeitung kann dieser die dafür vorgesehenen Kontaktdaten der Anfrage sehen. Die Verwaltung kann im Rahmen ihrer Berechtigungen Demo-Daten einsehen.</p>
+<p>Die Anfragen und Angebote werden über Supabase verarbeitet. Ein zufälliger Zugangsschlüssel ermöglicht den Zugriff auf die eigene Anfrage; in der Datenbank wird dafür ein Hash verwendet. Die AGB-Bestätigung und Kenntnisnahme der Datenschutzhinweise werden mit Textversion und Zeitstempel zur Anfrage gespeichert. Die beim Absenden eingegebenen Kontakt- und Anfragedaten werden an Supabase übermittelt. Verwenden Sie für die Demo ausschließlich fiktive Testidentitäten und geben Sie auch im Freitext keine echten personenbezogenen Daten ein.</p>
+<p><strong>Adressabgleich:</strong> Nach Bestätigung der AGB und Kenntnisnahme der Datenschutzhinweise wird beim Absenden die Test-Einsatzadresse (Straße, Hausnummer und PLZ) über eine Supabase Edge Function an Geoapify zur Geokodierung übertragen. Name, Telefonnummer, E-Mail, Problembeschreibung und der geheime Anfragezugang werden nicht an Geoapify übermittelt. Supabase speichert zur Begrenzung der Abfragen einen gehashten Anfragezugang und Adressfingerabdruck, Ergebnis, Zeitpunkte und gegebenenfalls den ermittelten Ort. Prüfversuche werden bei späteren Prüfungen nach 48 Stunden bereinigt; ein Prüfnachweis wird bei Auftragsanlage zum Auftrag gespeichert. Eine ausdrücklich selbst bestätigte Adresse ohne eindeutigen Treffer bleibt von einer automatisch abgeglichenen Adresse unterscheidbar. Ein fehlender Treffer beweist nicht, dass die Adresse falsch ist. Vor Nutzung echter Kundendaten sind die vertraglichen Rollen, Rechtsgrundlage und Aufbewahrung beim Adressdienst zu prüfen.</p>
+<p>Bei einer späteren echten Anfrage kann die erforderliche Datenverarbeitung für vorvertragliche Maßnahmen auf Wunsch der betroffenen Person und zur Vertragserfüllung insbesondere auf Art. 6 Abs. 1 lit. b DSGVO beruhen. Diese Grundlage setzt die jeweiligen Voraussetzungen voraus. Für die Demo ist die Rechtsgrundlage einer etwaigen Verarbeitung echter personenbezogener Daten gesondert festzulegen. Die Kenntnisnahme dieses Hinweises ist keine Einwilligung in sachfremde Verarbeitung.</p>
+<h3>4. Partnerkonten und Benachrichtigungen</h3>
+<p>Der Partnerbereich verwendet Supabase für Anmeldung und Kontoverwaltung sowie die Speicherung von Betriebsdaten, Einsatzgebieten, Konditionen, Angeboten und Aufträgen. Im Demobetrieb sollen nur Testkonten und fiktive Unternehmensangaben eingesetzt werden. Bei freiwilliger Aktivierung von Web-Push werden technische Abonnementdaten (Push-Endpunkt und öffentliche Verschlüsselungsinformationen) für den Versand gespeichert. Je nach Gerät kann der Push-Dienst des Browseranbieters beteiligt sein. Die Erlaubnis für Benachrichtigungen lässt sich in den Browsereinstellungen widerrufen. Rechtsgrundlagen, konkrete Empfänger, Speicherfristen und Löschabläufe sind vor dem Realbetrieb zu prüfen.</p>
+<h3>5. Browser-Speicher und Tracking</h3>
+<p>Die Kundenseite nutzt sessionStorage, um den zufälligen Anfragezugang während der Browsersitzung wiederherzustellen. Beim Öffnen der Rechtstexte direkt im Anfrageformular bleiben die noch nicht abgesendeten Eingaben im geöffneten Formular erhalten. Die eingegebenen Kontaktdaten werden dafür nicht zusätzlich im Browser-Speicher gespeichert. Die Anmeldung im Partner- und Verwaltungsbereich kann eigenen Browser-Speicher benötigen. Der Service Worker und Push-Abonnements dienen der App- und Benachrichtigungsfunktion. In den hier bereitgestellten Musterseiten sind keine eigenen Analyse-, Werbe- oder Marketing-Tracker vorgesehen. Ob weitere Dienste Informationen auf dem Endgerät speichern oder auslesen, muss für das vollständige Projekt geprüft werden. Für Zugriffe auf Endgeräte gilt insbesondere § 25 TDDDG; technisch nicht erforderliche Zugriffe dürfen nicht ohne die gegebenenfalls nötige vorherige Einwilligung erfolgen.</p>
+<h3>6. Empfänger und Verarbeitung außerhalb der EU</h3>
+<p>Als beteiligte Dienste sind GitHub Pages, jsDelivr, Supabase, Geoapify für den Adressabgleich und gegebenenfalls der Browser-Push-Dienst vorgesehen. Je nach Verarbeitung können Demo-Partner und berechtigte Verwaltungspersonen Daten erhalten. Tatsächliche Vertragspartner, Serverregionen, Auftragsverarbeitungsverträge, Unterauftragnehmer und eventuelle Drittlandübermittlungen einschließlich ihrer Rechtsgrundlage und Schutzmaßnahmen sind vor einem Realbetrieb zu ermitteln. Eine Verarbeitung ausschließlich in der EU wird hier nicht zugesichert.</p>
+<h3>7. Aufbewahrung und Löschung</h3>
+<p>Demo-Anfragen bleiben derzeit serverseitig gespeichert, solange sie nicht durch eingerichtete Löschmechanismen oder die Verwaltung entfernt werden. Ein abgelaufenes Angebot löscht nicht automatisch seine Daten. Eine verbindliche Löschfrist ist noch nicht eingerichtet. Vorgeschlagenes Muster-Löschkonzept: Demo-Anfragen nach 30 Tagen entfernen, sofern keine berechtigte weitere Aufbewahrung erforderlich ist. Diese Frist ist eine Planung, keine aktuell garantierte automatische Löschung. Für den Produktivbetrieb sind tatsächliche Fristen für Anfragen, Nachweise, Verträge, Konten, Protokolle und Backups festzulegen.</p>
+<h3>8. Rechte betroffener Personen</h3>
+<p>Nach Maßgabe der DSGVO bestehen insbesondere Rechte auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch. Soweit eine Verarbeitung auf Einwilligung beruht, kann diese mit Wirkung für die Zukunft widerrufen werden. Betroffene können sich zudem bei einer zuständigen Datenschutzaufsichtsbehörde beschweren. Die tatsächlich zuständige Stelle und ein funktionierender Kontaktweg müssen vor dem Realbetrieb ergänzt werden. Behördenübersicht: <a href="https://www.datenschutzkonferenz-online.de/datenschutzaufsichtsbehoerden.html" target="_blank" rel="noopener noreferrer">Datenschutzkonferenz</a>.</p>
+<h3>9. Automatisierte Zuordnung und Angebotsreihenfolge</h3>
+<p>Die Demo filtert Angebote anhand von Gewerk, PLZ, Freischaltung, Online-Status und Gültigkeit. Kunden wählen ein Angebot selbst aus. Standardmäßig wird nach dem berechneten Gesamtpreis für eine Arbeitsstunde sortiert, optional nach geschätzter Ankunftszeit. Die Demo verwendet keine bezahlte Vorplatzierung. Für den Realbetrieb ist zu prüfen, ob weitere Informationspflichten über automatisierte Entscheidungen oder Profilbildung bestehen.</p>
+</template>
+<template id="legalTemplate-agb" data-title="Allgemeine Geschäftsbedingungen (Demo-Muster)">
+<p class="version">Textversion: nd24-demo-agb-2026-12-24-v2</p>
+<h3>1. Geltungsbereich und Demobetrieb</h3>
+<p>Diese Musterbedingungen beschreiben die Nutzung der Notdienst24-Konzeptdemo. Sie dient ausschließlich der technischen Erprobung einer Online-Vermittlungsplattform. Sie ist kein tatsächlicher Notdienst. Es werden keine echten entgeltlichen Vermittlungs- oder Handwerkerverträge geschlossen.</p>
+<h3>2. Rolle der Plattform</h3>
+<p>Das vorgesehene Geschäftsmodell ist eine Vermittlungsplattform zwischen Kunden und selbstständigen Handwerksbetrieben. Notdienst24 führt in diesem Modell nicht selbst die handwerklichen Leistungen aus. Im Realbetrieb wären Anbieteridentität, Unternehmereigenschaft, Vertragspartner, Zuständigkeiten und jeweilige Vertragsbedingungen vor einer verbindlichen Bestellung eindeutig darzustellen.</p>
+<h3>3. Anfrage und Angebote</h3>
+<p>Die Abgabe einer Demo-Anfrage ist kostenfrei. Die Auswahl erfolgt nach dem angegebenen Gewerk und der PLZ, freigeschalteten und online verfügbaren Partnern. Partner können innerhalb des vorgegebenen Zeitfensters ein Angebot übermitteln. Die Angebotsliste zeigt die derzeit verfügbaren Angebote. Es besteht kein Anspruch auf eine tatsächliche Vermittlung oder die Lieferung eines Angebots.</p>
+<h3>4. Ranking und Auswahl</h3>
+<p>Die Standardreihenfolge richtet sich nach dem Beispiel-Gesamtpreis für eine Arbeitsstunde einschließlich Vermittlungsgebühr; alternativ kann nach der geschätzten Ankunftszeit sortiert werden. Bei Gleichstand bleibt die übermittelte Reihenfolge bestehen. Der Kunde entscheidet selbst, welches Angebot simuliert ausgewählt wird. Es gibt keine bezahlte Vorplatzierung.</p>
+<h3>5. Preise und simulierte Bestätigung</h3>
+<p>Die Vermittlungsgebühr von 49,00 € wird nur simuliert. Angebote enthalten beispielhafte Anfahrtskosten, Notdienstzuschläge, Arbeits- und Materialkosten sowie gegebenenfalls Umsatzsteuer. Der Beispiel-Gesamtpreis bezieht sich auf eine Arbeitsstunde einschließlich Materialpauschale und Demo-Vermittlungsgebühr. Bei einem realen Einsatz könnten weiterer Aufwand oder Materialbedarf Mehrkosten verursachen. Die Bestätigung im Demo-System löst weder eine Abbuchung noch einen tatsächlichen Auftrag aus.</p>
+<h3>6. Sorgfalt bei der Nutzung</h3>
+<p>Die Demo ist mit selbst gewählten fiktiven Testdaten zu nutzen. Die Kontaktfelder werden wie bei einer späteren echten Anfrage ausgefüllt. Keine echten Notfälle, vertraulichen Informationen, missbräuchlichen Inhalte oder Daten anderer Personen einstellen. Die Demo darf nicht als Ersatz für tatsächlich benötigte Hilfe genutzt werden.</p>
+<h3>7. Widerruf und Verbraucherrechte</h3>
+<p>Da keine echten Verträge zustande kommen, wird kein gesetzlicher vertraglicher Widerrufsvorgang ausgelöst. Die Musterinformationen im Abschnitt <a href="Rechtliches.html#widerruf" data-legal-section="widerruf">Widerruf</a> zeigen die hierfür vorgesehene Struktur. Gesetzliche Rechte bleiben unberührt.</p>
+<h3>8. Verfügbarkeit und Haftung</h3>
+<p>Die Demo kann verändert, unterbrochen oder zu Testzwecken zurückgesetzt werden. Sie bietet keine Zusage einer bestimmten Erreichbarkeit, Ankunftszeit oder tatsächlichen Handwerkerleistung. Die gesetzlichen Haftungsregeln bleiben unberührt. Für den Realbetrieb sind rechtlich geprüfte Vertragsbedingungen für Kunden und Partner erforderlich.</p>
+</template>
+<template id="legalTemplate-widerruf" data-title="Widerrufsinformationen (Muster)">
+<p class="warning">In der Demo gibt es keinen entgeltlichen Vertrag und daher keine tatsächliche Widerrufsabwicklung. Der nachfolgende Abschnitt ist ein nicht verwendbares Muster für die Prüfung des späteren Geschäftsmodells.</p>
+<h3>Vorgesehene Verbraucherinformation</h3>
+<p>Bei widerrufsfähigen Fernabsatz-Dienstleistungsverträgen besteht grundsätzlich eine Widerrufsfrist von 14 Tagen. Beginn, Ausnahmen und Erlöschen hängen unter anderem vom jeweiligen Vertrag, der ordnungsgemäßen Belehrung und gegebenenfalls dem ausdrücklichen Verlangen des Verbrauchers nach Leistungsbeginn ab. Für ausdrücklich verlangte dringende Reparatur- oder Instandhaltungsarbeiten kann eine gesetzliche Ausnahme gelten; diese gilt nicht pauschal für die Vermittlungsleistung oder zusätzliche Leistungen. Vermittlungs- und Handwerkervertrag sind gesondert zu prüfen.</p>
+<h3>Muster für eine Widerrufserklärung (nicht versenden)</h3>
+<p>An: [tatsächlicher Vertragspartner mit ladungsfähiger Anschrift und E-Mail-Adresse]</p>
+<p>Hiermit widerrufe ich den von mir abgeschlossenen Vertrag über [Bezeichnung der Dienstleistung].</p>
+<p>Vertragsdatum: [Datum]<br>Name und Anschrift: [Angaben]<br>Datum: [Datum]</p>
+<p>Im späteren Realbetrieb muss bei anwendbarem Widerrufsrecht insbesondere die elektronische Widerrufsfunktion nach § 356a BGB umgesetzt und die Widerrufsbelehrung auf den konkreten Vertrag abgestimmt werden. Eine klickbare Muster-Schaltfläche ohne tatsächliche Funktion wäre hierfür nicht ausreichend.</p>
+</template>
+<template id="legalTemplate-kontakt" data-title="Kontakt (Muster)">
+<p>Allgemeine Fragen: kontakt@example.invalid<br>Datenschutz: datenschutz@example.invalid<br>Telefon: 0000000000</p>
+<p class="warning">Die Muster-Adressen und Telefonnummern funktionieren nicht. Vor dem Realbetrieb müssen erreichbare Kontaktwege, ein wirksamer Datenschutzkontakt sowie gegebenenfalls die erforderlichen Informationen zur Barrierefreiheit ergänzt werden.</p>
+
+</template>
+
+<script src="./nd24-online-config.js?v=online-test-v1"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script src="./kunden.js?v=online-test-v1"></script>
+<script src="./kunden-auswahl.js?v=online-test-v1"></script>
+
+</body>
+</html>

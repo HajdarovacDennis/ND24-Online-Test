@@ -1,0 +1,11 @@
+.nd24-local-banner{background:#fff0bd;color:#392900;font:600 14px/1.5 system-ui,sans-serif;padding:9px 16px;display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap;text-align:center}
+.nd24-local-banner a{color:#392900;text-decoration:underline;font-weight:700}
+.test-page{max-width:740px;margin:40px auto;padding:0 20px;font:16px/1.6 system-ui,sans-serif;color:#17212b}
+.test-case{border:1px solid #d5dce5;border-radius:12px;padding:20px;margin-top:12px}
+.test-case h2{margin:0;font-size:20px}
+.test-case button{background:#17212b;color:white;border:0;border-radius:8px;font:600 16px/1.4 system-ui;padding:12px 18px;cursor:pointer}
+.test-case button:focus-visible{outline:3px solid #2859ac;outline-offset:3px}
+.test-page #feedback{color:#aa1923}
+
+/* In dieser Teststufe keine öffentliche Registrierung, Passkeys, Push oder E-Mail-Wiederherstellung. */
+#guestChoice,#codeForm,#ckLoginBox,#ckPanel,#ckFallback,#pkLoginBox,#pkAddBox,#forgotPasswordBtn,#resetRequestView,#recoveryView,#deleteAccountBtn{display:none!important}

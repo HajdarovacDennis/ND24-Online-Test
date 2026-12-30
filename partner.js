@@ -330,95 +330,38 @@ function updatePriceSummary(){
 
 // AUFTRAGSREITER
 
+const dashboardTabs=['offers','orders','archive','business'];
 function selectWorkspaceTab(name,focus=false){
-
- workspaceTab=name==='archive'?'archive':'orders';
-
- const historyOpen=workspaceTab==='archive';
-
- $('ordersTab').setAttribute(
-  'aria-selected',
-  String(!historyOpen)
- );
-
- $('archiveTab').setAttribute(
-  'aria-selected',
-  String(historyOpen)
- );
-
- $('ordersTab').tabIndex=historyOpen?-1:0;
-
- $('archiveTab').tabIndex=historyOpen?0:-1;
-
- $('ordersPanel').hidden=historyOpen;
-
- $('archivePanel').hidden=!historyOpen;
-
- if(historyOpen){
-
-  setSettingsPanel(null);
-
+ workspaceTab=dashboardTabs.includes(name)?name:'orders';
+ for(const key of dashboardTabs){
+  const selected=key===workspaceTab;
+  $(key+'Tab').setAttribute('aria-selected',String(selected));
+  $(key+'Tab').tabIndex=selected?0:-1;
+  $(key+'Panel').hidden=!selected;
+ }
+ if(workspaceTab==='archive'){
   renderDailyArchive();
   if(board.active&&!board.flight&&!board.next)void refreshAllJobs();
-
  }
-
- if(focus){
-
-  $(historyOpen?'archiveTab':'ordersTab').focus();
-
- }
-
+ if(focus)$(workspaceTab+'Tab').focus();
 }
-
 function canOpenWorkspace(){
-
  return !!currentUser&&!!partner&&
  !accountDeleteBusy&&!accountStateUncertain&&
  partner.status!=='deleted';
-
 }
-
-for(const [id,name] of [
-
- ['ordersTab','orders'],
-
- ['archiveTab','archive']
-
-]){
-
- $(id).addEventListener('click',()=>{
-
-  if(canOpenWorkspace())selectWorkspaceTab(name);
-
- });
-
+for(const name of dashboardTabs){
+ const id=name+'Tab';
+ $(id).addEventListener('click',()=>{if(canOpenWorkspace())selectWorkspaceTab(name)});
  $(id).addEventListener('keydown',e=>{
-
-  if(!canOpenWorkspace())return;
-
-  if(
-   ['ArrowLeft','ArrowRight','Home','End'].includes(e.key)
-  ){
-
-   e.preventDefault();
-
-   const target=
-
-   e.key==='Home'?'orders':
-
-   e.key==='End'?'archive':
-
-   name==='orders'?'archive':'orders';
-
-   selectWorkspaceTab(target,true);
-
-  }
-
+  if(!canOpenWorkspace()||!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
+  e.preventDefault();
+  const i=dashboardTabs.indexOf(name);
+  const target=e.key==='Home'?0:e.key==='End'?dashboardTabs.length-1:
+   (i+(e.key==='ArrowRight'?1:-1)+dashboardTabs.length)%dashboardTabs.length;
+  selectWorkspaceTab(dashboardTabs[target],true);
  });
-
 }
-
 
 // DATUMSBERECHNUNG FÜR TAGESHISTORIE
 
@@ -788,6 +731,7 @@ function showView(view){
 
  if(view!=='dashboard'){
 
+  window.ND24DashboardLayout?.reset('partner');
   selectWorkspaceTab('orders');
 
   setSettingsPanel(null);
@@ -2540,6 +2484,7 @@ function paintOfferJobs(){
 
   }
 
+  window.ND24DashboardLayout?.foldCard(card,{scope:'partner',id:'offer:'+j.id,open:j===offerJobsCache[0],preview:j.beschreibung||'',status:'Neue Anfrage'});
   fragment.append(card);
 
  }
@@ -2655,6 +2600,7 @@ function paintSentOffers(list){
 
   offerDetails(card,o);
 
+  window.ND24DashboardLayout?.foldCard(card,{scope:'partner',id:'sent:'+(o.id||o.job_id),open:false});
   fragment.append(card);
 
  }
@@ -3237,7 +3183,7 @@ function appendCompletionDetails(parent,order){
 
 // AUFTRAGSKARTE ERSTELLEN
 
-function buildAssignedCard(order){
+function buildAssignedCard(order,defaultOpen=false){
 
  const card=document.createElement('article');
 
@@ -3443,6 +3389,7 @@ function buildAssignedCard(order){
 
  }
 
+ window.ND24DashboardLayout?.foldCard(card,{scope:'partner',id:(isArchivedOrder(order)?'archive:':isComplaintOrder(order)?'complaint-order:':'assigned:')+order.id,open:defaultOpen,preview:order.beschreibung||''});
  return card;
 
 }
@@ -3529,7 +3476,7 @@ async function renderAssignedJobs(response){
 
    }else{
 
-    cards.append(buildAssignedCard(order));
+    cards.append(buildAssignedCard(order,activeCount===0));
 
     activeCount++;
 
@@ -3806,6 +3753,7 @@ async function renderJobs(response){
 
    });
 
+   window.ND24DashboardLayout?.foldCard(el,{scope:'partner',id:'legacy:'+job.id,open:false,preview:job.beschreibung||'',status:'Offene Anfrage'});
    $('jobs').appendChild(el);
 
   });

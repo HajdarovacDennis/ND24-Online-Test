@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="./global.css">
 <link rel="stylesheet" href="./partner.css">
 <link rel="stylesheet" href="./nd24-complaints-ui.css?v=online-beschwerde-ablauf-v2">
+<link rel="stylesheet" href="./nd24-dashboard-layout.css?v=dashboard-v1">
 </head>
 
 <body>
@@ -177,10 +178,7 @@ Betriebsdaten speichern
 Abmelden
 </button>
 
-<button class="btn danger-outline" id="deleteAccountBtn"
-type="button" aria-describedby="accountDeleteDescription">
-Konto löschen
-</button>
+
 
 </div>
 
@@ -197,6 +195,10 @@ Bei laufenden verbindlichen Aufträgen ist die Löschung nicht möglich.
 <p id="approvalText" class="status"></p>
 
 <div id="businessSummary"></div>
+<details class="nd24-account-tools"><summary>Konto und Sicherheit</summary><button class="btn danger-outline" id="deleteAccountBtn"
+type="button" aria-describedby="accountDeleteDescription">
+Konto löschen
+</button>
 <details id="pkAddBox" hidden style="margin:16px 0;padding:16px;background:#f6f9fc;border:1px solid #d5deea;border-radius:14px">
 <summary style="cursor:pointer;font-weight:700;font-size:18px">Meine Passkeys verwalten</summary>
 <p>Gib jedem Passkey einen eigenen Namen. Ein Passkey kann auf mehreren Geräten verfügbar sein. Alle Zeiten gelten für Berlin.</p>
@@ -217,6 +219,7 @@ Bei laufenden verbindlichen Aufträgen ist die Löschung nicht möglich.
 <p id="sessionInfo" role="status" aria-live="polite"></p>
 <p style="font-size:15px"><strong>Gerät verloren?</strong> Offene Sitzungen, Passkeys und Push-Abos sind getrennt. Passkeys und Push sind in dieser Teststufe deaktiviert.</p>
 </details>
+</details>
 <div class="availability-row">
 
 <label for="online">
@@ -236,7 +239,31 @@ Jetzt verfügbar
 
 <div id="partnerOperations">
 
-<!-- EINSTELLUNGSBUTTONS -->
+<nav class="workspace-tabs nd24-tabs" role="tablist" aria-label="Partner-Dashboard"><button type="button" class="workspace-tab" role="tab" id="offersTab" aria-controls="offersPanel" aria-selected="false" tabindex="-1">Anfragen<span class="nd24-tab-count" id="nd24OfferCount" hidden></span></button><button type="button" class="workspace-tab" role="tab" id="ordersTab" aria-controls="ordersPanel" aria-selected="true" tabindex="0">Aufträge<span class="nd24-tab-count" id="nd24OrderCount" hidden></span></button><button type="button" class="workspace-tab" role="tab" id="archiveTab" aria-controls="archivePanel" aria-selected="false" tabindex="-1">Historie<span class="history-count" id="historyCount" hidden></span></button><button type="button" class="workspace-tab" role="tab" id="businessTab" aria-controls="businessPanel" aria-selected="false" tabindex="-1">Betrieb</button></nav>
+<section id="offersPanel" class="workspace-panel nd24-pane" role="tabpanel" aria-labelledby="offersTab" hidden><section class="offer-layout nd24-dashboard-layout" aria-label="Echtzeit-Angebote"><details class="nd24-group" open><summary>Neue Notdienstanfragen</summary><div class="nd24-group-content"><p class="offer-note">
+Kunden sammeln Angebote bis zu zehn Minuten.
+Deine Angebotsabgabe ist noch keine Auftragsbestätigung.
+</p>
+
+<div id="offerJobs">
+<div class="empty">Anfragen werden geladen.</div>
+</div></div></details><details class="nd24-group"><summary>Meine abgegebenen Angebote</summary><div class="nd24-group-content"><p class="offer-note">Hier siehst du die heutigen Angebote sowie noch laufende Zahlungsprüfungen.</p>
+
+<div id="offerSent">
+<div class="empty">Angebote werden geladen.</div>
+</div></div></details></section><details class="nd24-group"><summary>Offene Anfragen (bisheriger Ablauf)</summary><div class="nd24-group-content"><div id="jobs">
+<div class="empty">Anfragen werden geladen.</div>
+</div></div></details></section>
+<section id="ordersPanel" class="workspace-panel nd24-pane" role="tabpanel" aria-labelledby="ordersTab"><details class="nd24-group" open><summary>Meine laufenden Aufträge</summary><div class="nd24-group-content"><div id="history">
+<div class="empty">
+Deine angenommenen Aufträge werden geladen.
+</div>
+</div></div></details><details class="nd24-group" open><summary id="complaintOrdersHeading">Meine Aufträge in Beschwerdebearbeitung <span class="nd24-group-alert" id="nd24ComplaintAlert" hidden>Offen</span></summary><div class="nd24-group-content"><section id="nd24ComplaintPanel" aria-label="Kundenbeschwerden und Meldungen" hidden></section>
+<div id="complaintOrders">
+<div class="empty">Auftragsstatus wird geladen.</div>
+</div>
+</div></details></section>
+<section id="businessPanel" class="workspace-panel nd24-pane" role="tabpanel" aria-labelledby="businessTab" hidden><!-- EINSTELLUNGSBUTTONS -->
 
 <div class="settings-nav" role="group" aria-label="Meine Einstellungen">
 
@@ -439,103 +466,7 @@ Preisvorgaben speichern
 
 </section>
 
-<!-- REITER AUFTRÄGE UND AUFTRAGSHISTORIE -->
-
-<div class="workspace-tabs" role="tablist"
-aria-label="Auftragsbereich">
-
-<button class="workspace-tab" id="ordersTab"
-type="button" role="tab"
-aria-selected="true" aria-controls="ordersPanel">
-Aufträge
-</button>
-
-<button class="workspace-tab" id="archiveTab"
-type="button" role="tab"
-aria-selected="false"
-aria-controls="archivePanel"
-tabindex="-1">
-
-Auftragshistorie
-
-<span id="historyCount" class="history-count" hidden></span>
-
-</button>
-
-</div>
-
-<!-- AKTIVE AUFTRÄGE -->
-
-<section id="ordersPanel" class="workspace-panel"
-role="tabpanel" aria-labelledby="ordersTab">
-
-<section class="offer-layout" aria-label="Echtzeit-Angebote">
-
-<div>
-
-<h2>Neue Notdienstanfragen · Angebote</h2>
-
-<p class="offer-note">
-Kunden sammeln Angebote bis zu zehn Minuten.
-Deine Angebotsabgabe ist noch keine Auftragsbestätigung.
-</p>
-
-<div id="offerJobs">
-<div class="empty">Anfragen werden geladen.</div>
-</div>
-
-</div>
-
-<div>
-
-<h2>Meine abgegebenen Angebote</h2>
-
-<p class="offer-note">Hier siehst du die heutigen Angebote sowie noch laufende Zahlungsprüfungen.</p>
-
-<div id="offerSent">
-<div class="empty">Angebote werden geladen.</div>
-</div>
-
-</div>
-
 </section>
-
-<div class="layout">
-
-<section>
-
-<h2>Offene Anfragen (bisheriger Ablauf)</h2>
-
-<div id="jobs">
-<div class="empty">Anfragen werden geladen.</div>
-</div>
-
-</section>
-
-<section>
-
-<h2>Meine laufenden Aufträge</h2>
-
-<div id="history">
-<div class="empty">
-Deine angenommenen Aufträge werden geladen.
-</div>
-</div>
-
-<section aria-labelledby="complaintOrdersHeading">
-<h2 id="complaintOrdersHeading">Meine Aufträge in Beschwerdebearbeitung</h2>
-<section id="nd24ComplaintPanel" aria-label="Kundenbeschwerden und Meldungen" hidden></section>
-<div id="complaintOrders">
-<div class="empty">Auftragsstatus wird geladen.</div>
-</div>
-</section>
-
-</section>
-
-</div>
-
-</section>
-
 <!-- TAGESHISTORIE -->
 
 <section id="archivePanel" class="panel workspace-panel"
@@ -595,8 +526,9 @@ Weitere Tage anzeigen
 <script src="./nd24-online-config.js?v=online-test-v1"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
-<script src="./nd24-complaints-ui.js?v=online-beschwerde-ablauf-v2"></script>
-<script src="./partner.js?v=online-partner-abnahme-v1"></script>
+<script src="./nd24-dashboard-layout.js?v=dashboard-v1"></script>
+<script src="./nd24-complaints-ui.js?v=dashboard-v1"></script>
+<script src="./partner.js?v=dashboard-v1"></script>
 
 </body>
 </html>

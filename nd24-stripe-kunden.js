@@ -95,7 +95,7 @@ if (!window.ND24_LOCAL_CONFIG?.ready) throw new Error('Online-Test-Konfiguration
     const a=node('article',null,'nd24-s-card');
     a.append(node('h3',[j.gewerk||'Auftrag',j.plz?'PLZ '+j.plz:''].filter(Boolean).join(' · ')));
     if(j.beschreibung)msg(a,j.beschreibung);
-    if(!x||x.error){msg(a,'Zahlungsstatus konnte nicht sicher gelesen werden. Keine Zahlung möglich.','nd24-s-warn');a.append(btn('Erneut prüfen',()=>refresh(true)));root.append(a);continue}
+    if(!x||x.error){msg(a,'Zahlungsstatus konnte nicht sicher gelesen werden. Keine Zahlung möglich.','nd24-s-warn');a.append(btn('Erneut prüfen',()=>refresh(true)));window.ND24DashboardLayout?.foldCard(a,{scope:'stripe',id:j.id,open:j===visible[0],preview:j.beschreibung||''});root.append(a);continue}
     const d=x.data,offer=d.selected_offer;
     const canUse=()=>current(k,v)&&!writing&&!leaving&&!reads&&!readFailed&&views.get(j.id)===x&&!o.busy?.();
     const status=node('p',notices.get(j.id)||'','nd24-s-warning');status.setAttribute('role','status');
@@ -175,7 +175,7 @@ if (!window.ND24_LOCAL_CONFIG?.ready) throw new Error('Online-Test-Konfiguration
      }
     }else if(d.status==='timeout')msg(a,'Suche beendet. Es wird keine neue Zahlung gestartet.');
     else msg(a,'Auftrags- und Zahlungsstatus wird geprüft.','nd24-s-warn');
-    a.append(status,btn('Status aktualisieren',()=>refresh(true),'nd24-s-secondary'));root.append(a);
+    a.append(status,btn('Status aktualisieren',()=>refresh(true),'nd24-s-secondary'));window.ND24DashboardLayout?.foldCard(a,{scope:'stripe',id:j.id,open:j===visible[0],preview:j.beschreibung||'',status:d.status==='pending'?'Anfrage / Angebote':d.status==='confirmed'&&d.payment_state==='paid'&&d.payment_resolution==='accepted'?(d.work_status==='in_progress'?'In Bearbeitung':d.work_status==='completed'?'Fertiggemeldet':'Vom Kunden bestätigt'):''});root.append(a);
    }
    root.hidden=!root.children.length;tickClocks();
   }

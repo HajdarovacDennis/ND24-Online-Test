@@ -188,9 +188,10 @@ if (!window.ND24_LOCAL_CONFIG?.ready) throw new Error('Online-Test-Konfiguration
        messageHistory(a,entry.messages);
       }else if(communication&&!communication.available)msg(a,'Kundenmitteilungen derzeit nicht verfügbar.','nd24-c-error');
      }
+     window.ND24DashboardLayout?.foldCard(a,{scope:'customer-complaint',id:j.id,open:false,status:'Beschwerde aufgenommen'});
      continue;
     }
-    if(!ctx){msg(a,'Meldestatus derzeit nicht verfügbar.','nd24-c-error');continue}
+    if(!ctx){msg(a,'Meldestatus derzeit nicht verfügbar.','nd24-c-error');window.ND24DashboardLayout?.foldCard(a,{scope:'customer-complaint',id:j.id,open:true,status:'Meldestatus prüfen'});continue}
     msg(a,'Vereinbarte Ankunft: '+stamp(ctx.promised_arrival_at));
     const eligible=ctx.eligible===true&&ctx.reason===null;
     if(!eligible)msg(a,'Meldung möglich ab '+stamp(ctx.report_allowed_at)+' (60 Minuten Kulanz).');
@@ -205,6 +206,7 @@ if (!window.ND24_LOCAL_CONFIG?.ready) throw new Error('Online-Test-Konfiguration
      }else if(result){status.textContent='Antwort unklar. Bitte aktualisieren.';b.disabled=true;void ctl.refresh(true);}
     });
     b.dataset.write='1';b.disabled=!eligible;a.append(b,status);
+    window.ND24DashboardLayout?.foldCard(a,{scope:'customer-complaint',id:j.id,open:false,status:eligible?'Meldung möglich':'Ankunft abwarten'});
    }
    root.hidden=!root.children.length;
   }});
@@ -278,6 +280,7 @@ if (!window.ND24_LOCAL_CONFIG?.ready) throw new Error('Online-Test-Konfiguration
     b.dataset.write='1';
     a.append(category.field,note.field,dateField,b,status);
     msg(a,'Die Verwaltung prüft die Meldung. Die Stellungnahme allein beendet die Beschwerde nicht.');
+    window.ND24DashboardLayout?.foldCard(a,{scope:'partner',id:'response:'+x.id,open:x===rows[0],preview:j?.beschreibung||'',status:x.responses.length?'Stellungnahme gesendet':'Deine Rückmeldung ist erforderlich'});
    }
   }});
   return c&&{refresh:c.refresh,reset:c.reset};

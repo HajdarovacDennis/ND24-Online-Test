@@ -53,7 +53,7 @@ const stripeUI=window.ND24StripeCustomer?.create({
  }
 });
 function message(target,text,type=''){let e=$(target);e.textContent=text;e.className='info'+(type?' '+type:'');e.hidden=!text}
-function setMode(mode){for(const id of ['loading','login','account'])$(id).hidden=id!==mode;$('logout').hidden=mode!=='account'}
+function setMode(mode){if(mode!=='account')window.ND24DashboardLayout?.customerReset();for(const id of ['loading','login','account'])$(id).hidden=id!==mode;$('logout').hidden=mode!=='account'}
 function authError(err){
   if(err?.status===429 || /rate.limit|over_email/i.test(err?.code||''))return 'Zu viele Anfragen. Bitte warte etwas, bevor du es erneut versuchst.';
   return 'Der Vorgang konnte nicht abgeschlossen werden. Bitte prüfe deine Eingaben und versuche es erneut.';
@@ -119,6 +119,8 @@ function fillProfile(p){
   $('claimPanel').hidden=!claimAllowed;$('claim').disabled=!profile||accountBusy||!claimAllowed;
   $('accountRequest').hidden=!profile;
   $('accountRequestHint').hidden=!!profile;
+  if(!profile)window.ND24DashboardLayout?.customerSelect('profile');
+  else if(wasMissing)window.ND24DashboardLayout?.customerSelect('active');
   renderCheckoutIntro();
 }
 async function updateClaimPanel(run=epoch){
@@ -323,6 +325,7 @@ function renderJobs(rows,publicationRows,completion=completionModel){
     reviewRenderOK=false;
     card.append(el('p','Die Bewertungsanzeige konnte nicht geladen werden. Der Auftrag bleibt in deiner Historie.','muted'));
    }
+   window.ND24DashboardLayout?.foldCard(card,{scope:'customer',id:id+':'+j.id,open:id==='jobs'&&cards.length===0,preview:j.beschreibung||''});
    cards.push(card);if(reviewRenderOK)nextCache.set(j.id,{sig,card});
   }
   return {box,cards};
@@ -337,7 +340,8 @@ function renderJobs(rows,publicationRows,completion=completionModel){
   if(previous.length!==cards.length||previous.some((node,i)=>node!==cards[i]))box.replaceChildren(...cards);
  }
  renderedJobCards=nextCache;
- orderText('pastJobsHeading','Meine Auftragshistorie ('+past.length+')');
+ orderText('pastJobsHeading','Meine Auftragshistorie');
+ window.ND24DashboardLayout?.customerCounts(rows.filter(j=>liveCustomerJob(j,completion)).length,past.length);
 }
 let lastJobs=[],historySignature='',historyPollBusy=false,historyLoadSeq=0,historyReadFailed=false;
 let renderedJobCards=new Map();
@@ -583,11 +587,13 @@ function completedCheckoutInHistory(){
 }
 async function refreshLiveHistory(){
  if(!activeUser||accountBusy||checkoutBusy||checkoutWrite||historyPollBusy||document.visibilityState==='hidden')return;
+ if(document.activeElement?.matches?.('#jobs input,#jobs textarea,#jobs select,#pastJobs input,#pastJobs textarea,#pastJobs select'))return;
  if(!historyReadFailed&&!lastJobs.some(j=>liveCustomerJob(j)||j.bearbeitungsstatus==='completed'))return;
  const run=epoch;historyPollBusy=true;
  try{
   const [rows,completion]=await Promise.all([rpc('nd24_get_my_customer_jobs'),readCompletion()]);
   if(run===epoch){
+   if(document.activeElement?.matches?.('#jobs input,#jobs textarea,#jobs select,#pastJobs input,#pastJobs textarea,#pastJobs select'))return;
    if(historyReadFailed||jobSignature(rows)!==historySignature||completion.sig!==completionModel.sig)await loadJobs(run,rows,completion);
    else message('historyStatus','');
   }

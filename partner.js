@@ -1111,7 +1111,7 @@ async function readDashboard(b,full){
  const approved=owner.status==='approved';
  const valid=()=>board===b&&partner===owner&&currentUser?.id===uid&&
   !b.again&&owner.online===online&&!accountDeleteBusy&&!accountStateUncertain;
- const names={history:'nd24_get_partner_jobs_v2',jobs:'get_matching_jobs',
+ const names={history:'nd24_get_partner_jobs_v3',jobs:'get_matching_jobs',
   offerJobs:'nd24_get_offer_jobs',offerSent:'nd24_get_my_offers'};
  // Manuelle Änderungen und Wiederanläufe holen den vollständigen Stand.
  // Im Normalbetrieb ist ein Takt ca. 10 Sekunden plus Laufzeit.
@@ -1157,7 +1157,7 @@ async function readDashboard(b,full){
  }
  b.ticks=tick;
  if(sent)b.pending=sent.some(offerNeedsRefresh);
- if(result.history?.data)b.assigned=result.history.data.some(o=>o.bearbeitungsstatus!=='completed');
+ if(result.history?.data)b.assigned=result.history.data.some(o=>!isArchivedOrder(o));
  if(result.jobs?.data)b.legacy=result.jobs.data.length>0;
  if(!online||!approved)b.legacy=false;
  if(!online||!approved||result.jobs?.data)await renderJobs(result.jobs||{data:[]});
@@ -1178,14 +1178,16 @@ function markFailures(b,bad,result,probeFailed){
  b.next=wait?Date.now()+Math.ceil(wait):0;
  for(const id of ['jobs','history','offerJobs','offerSent']){
   if(n<3&&!bad.includes(id)&&!probeFailed){
-   b.stale.delete(id);boardNotice(b,id,'');continue;
+   b.stale.delete(id);boardNotice(b,id,'');if(id==='history')boardNotice(b,'complaintOrders','');continue;
   }
   if(n<3&&!bad.includes(id)&&!b.stale.has(id))continue;
   b.stale.add(id);
   const text=result[id]?.auth?'Zugriff fehlgeschlagen. Bitte Anmeldung prüfen. ':
    'Daten eventuell veraltet. ';
-  boardNotice(b,id,text+(n>=3?'Abrufe pausiert. ':'')+'Nächster Versuch gegen '+
-   new Date(b.next).toLocaleTimeString('de-DE')+' Uhr.');
+  const notice=text+(n>=3?'Abrufe pausiert. ':'')+'Nächster Versuch gegen '+
+   new Date(b.next).toLocaleTimeString('de-DE')+' Uhr.';
+  boardNotice(b,id,notice);
+  if(id==='history')boardNotice(b,'complaintOrders',notice);
  }
 
 }
@@ -3119,6 +3121,7 @@ function clearAssignedJobs(){
  busyActions.clear();
 
  $('history').replaceChildren();
+ $('complaintOrders').replaceChildren();
 
  resetDailyArchive();
 
@@ -3165,6 +3168,73 @@ function detail(parent,label,value){
 }
 
 
+// Abschluss, interne Freigabe und Stripe-Transfer sind getrennte Zustände.
+// Bei unbekannter Antwort niemals einen laufenden Auftrag archivieren.
+function isFinishedOrder(order){
+ return order.status==='confirmed'&&order.bearbeitungsstatus==='completed';
+}
+function isComplaintOrder(order){
+ return isFinishedOrder(order)&&order.abschlussstatus==='complaint_open';
+}
+function isArchivedOrder(order){
+ if(!isFinishedOrder(order))return false;
+ if(order.abschlussstatus==='demo_completed')return true;
+ if(order.abschlussstatus==='legacy_completed')return order.transferstatus==='succeeded';
+ return order.abschlussstatus==='released'&&order.zahlungsfreigabe===true;
+}
+function completionPresentation(order){
+ switch(order.abschlussstatus){
+  case 'complaint_open':
+   return ['Beschwerde in Bearbeitung','order-waiting',
+    order.transferstatus==='succeeded'
+     ?'Der Partnertransfer wurde bereits bestätigt. Die Beschwerde wird separat geklärt.'
+     :'Die Verwaltung klärt die Beschwerde. Noch nicht autorisierte Übertragungen sind gesperrt.'];
+  case 'awaiting_customer':
+   return ['Wartet auf Kundenabnahme','order-waiting',
+    'Deine Fertigmeldung ist gespeichert. Der Kunde muss die vereinbarte Leistung noch abnehmen.'];
+  case 'awaiting_customer_after_complaint':
+   return ['Wartet auf erneute Kundenabnahme','order-waiting',
+    'Die Beschwerde wurde geklärt. Der Kunde muss die Leistung noch ausdrücklich abnehmen und den Partnerbetrag freigeben.'];
+  case 'released':
+   if(order.zahlungsfreigabe===true)return ['Abnahme bestätigt','order-completed',
+    'Die interne Zahlungsfreigabe ist gespeichert. Der Transferstatus wird separat angezeigt.'];
+   break;
+  case 'demo_completed':
+   return ['Abgeschlossen · Demo','order-completed','Dieser Demo-Auftrag hat keinen Stripe-Partnertransfer.'];
+  case 'legacy_completed':
+   if(order.transferstatus==='succeeded')return ['Abgeschlossen · Transfer bestätigt','order-completed',
+    'Historischer Sandbox-Auftrag vor Einführung der Kundenabnahme.'];
+   break;
+ }
+ return ['Fertiggemeldet · Status nicht verfügbar','order-waiting',
+  'Der aktuelle Abnahme- oder Freigabestatus konnte nicht eindeutig festgestellt werden. Bitte aktualisieren.'];
+}
+function partnerAmount(cents){
+ if(typeof cents!=='number'&&!(typeof cents==='string'&&/^\d+$/.test(cents)))return null;
+ const n=Number(cents);
+ return Number.isSafeInteger(n)&&n>=0
+  ?new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'}).format(n/100):null;
+}
+function transferLabel(state){
+ switch(state){
+  case 'blocked':return 'Gesperrt für noch nicht autorisierte Übertragungen';
+  case 'queued':return 'Vorgemerkt · noch nicht bestätigt';
+  case 'submitting':return 'Übertragung wird geprüft';
+  case 'succeeded':return 'Von Stripe bestätigt';
+  case 'retryable_failed':return 'Noch nicht bestätigt · erneuter Versuch vorgesehen';
+  case 'review':return 'Manuelle Prüfung erforderlich';
+  default:return 'Noch nicht bestätigt / Status nicht verfügbar';
+ }
+}
+function appendCompletionDetails(parent,order){
+ if(order.abschlussstatus==='demo_completed')return;
+ detail(parent,'Partnerbetrag',partnerAmount(order.partnerbetrag_cent)||'Nicht verfügbar');
+ detail(parent,'Interne Zahlungsfreigabe',order.zahlungsfreigabe===true
+  ?'Erteilt':order.zahlungsfreigabe===false
+   ?'Nicht freigegeben':'Nicht verfügbar / historischer Auftrag');
+ detail(parent,'Partnertransfer',transferLabel(order.transferstatus));
+}
+
 // AUFTRAGSKARTE ERSTELLEN
 
 function buildAssignedCard(order){
@@ -3188,10 +3258,11 @@ function buildAssignedCard(order){
  confirmed&&progress==='in_progress';
 
  const badge=document.createElement('span');
+ const completion=completed?completionPresentation(order):null;
 
  badge.className='order-badge '+(
 
-  completed?'order-completed':
+  completed?completion[1]:
 
   inProgress?'order-progress':
 
@@ -3203,7 +3274,7 @@ function buildAssignedCard(order){
 
  badge.textContent=
 
- completed?'Leistung fertiggemeldet':
+ completed?completion[0]:
 
  inProgress?'In Bearbeitung':
 
@@ -3212,7 +3283,7 @@ function buildAssignedCard(order){
  'Wartet auf Kundenbestätigung';
 
  card.append(badge);
- if(completed){const notice=document.createElement('p');notice.textContent='Bei neuen Sandbox-Aufträgen folgt nach der Fertigmeldung die Kundenabnahme. Die Fertigmeldung allein bestätigt keine Übertragung.';card.append(notice);}
+ if(completed){const notice=document.createElement('p');notice.textContent=completion[2];card.append(notice);}
 
  const title=document.createElement('h3');
 
@@ -3235,6 +3306,7 @@ function buildAssignedCard(order){
   syncArrivalLabels();
  }
  detail(card,'Problem',order.beschreibung);
+ if(isComplaintOrder(order))detail(card,'Auftrags-ID',order.id);
 
  const created=new Date(order.created_at);
 
@@ -3313,7 +3385,7 @@ function buildAssignedCard(order){
 
     details,
 
-    'Abgeschlossen',
+    'Fertiggemeldet',
 
     finished.toLocaleString(
      'de-DE',
@@ -3325,6 +3397,8 @@ function buildAssignedCard(order){
   }
 
  }
+
+ if(completed)appendCompletionDetails(details,order);
 
  if(
 
@@ -3437,20 +3511,21 @@ async function renderAssignedJobs(response){
 
   arrivalLabels.clear();
   const completedOrders=[];
+  const complaintCards=document.createDocumentFragment();
+  let complaintCount=0;
 
   let activeCount=0;
 
   for(const order of (Array.isArray(data)?data:[])){
 
-   if(
-
-    order.status==='confirmed'&&
-
-    order.bearbeitungsstatus==='completed'
-
-   ){
+   if(isArchivedOrder(order)){
 
     completedOrders.push(order);
+
+   }else if(isComplaintOrder(order)){
+
+    complaintCards.append(buildAssignedCard(order));
+    complaintCount++;
 
    }else{
 
@@ -3476,6 +3551,12 @@ async function renderAssignedJobs(response){
 
    }
 
+   if(complaintCount){
+    $('complaintOrders').replaceChildren(complaintCards);
+   }else{
+    historyEmpty('Keine fertiggemeldeten Aufträge in Beschwerdebearbeitung.','complaintOrders');
+   }
+
    setDailyArchive(completedOrders);
 
   }
@@ -3492,6 +3573,7 @@ async function renderAssignedJobs(response){
 
    );
 
+   historyEmpty('Beschwerde-Auftragsstatus konnte nicht geladen werden.','complaintOrders');
    setDailyArchive(
     [],
     'Auftragshistorie konnte nicht geladen werden.'
@@ -3591,7 +3673,7 @@ async function updateOrder(order,action,button){
 
     ?'Der Auftrag ist jetzt in Bearbeitung.'
 
-    :'Die Fertigmeldung wurde gespeichert. Bei Sandbox-Aufträgen folgt die Kundenabnahme. Der Auftrag ist in deiner Historie.',
+    :'Die Fertigmeldung wurde gespeichert. Der aktuelle Auftrags- und Abnahmestatus wird geladen.',
 
     'success'
 

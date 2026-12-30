@@ -516,12 +516,19 @@ Deine Angebotsabgabe ist noch keine Auftragsbestätigung.
 
 <h2>Meine laufenden Aufträge</h2>
 
-<section id="nd24ComplaintPanel" aria-label="Beschwerden" hidden></section>
 <div id="history">
 <div class="empty">
 Deine angenommenen Aufträge werden geladen.
 </div>
 </div>
+
+<section aria-labelledby="complaintOrdersHeading">
+<h2 id="complaintOrdersHeading">Meine Aufträge in Beschwerdebearbeitung</h2>
+<div id="complaintOrders">
+<div class="empty">Auftragsstatus wird geladen.</div>
+</div>
+<section id="nd24ComplaintPanel" aria-label="Kundenbeschwerden und Meldungen" hidden></section>
+</section>
 
 </section>
 
@@ -541,7 +548,7 @@ role="tabpanel" aria-labelledby="archiveTab" hidden>
 <h2>Auftragshistorie</h2>
 
 <p class="muted">
-Abgeschlossene Aufträge nach Abschlusstag
+Abgeschlossene und freigegebene Aufträge nach Tag der Fertigmeldung
 </p>
 
 </div>
@@ -589,7 +596,7 @@ Weitere Tage anzeigen
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
 <script src="./nd24-complaints-ui.js?v=online-abnahme-v1"></script>
-<script src="./partner.js?v=online-angebotsstatus-v1"></script>
+<script src="./partner.js?v=online-partner-abnahme-v1"></script>
 
 </body>
 </html>

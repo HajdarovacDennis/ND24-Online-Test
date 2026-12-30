@@ -107,7 +107,7 @@ async function enterAccount(user){
   }catch(err){
     if(run!==epoch)return;
     setMode('account');$('accountEmail').textContent='Angemeldet';$('profileForm').hidden=true;
-    message('accountMsg','Kundenprofil konnte nicht geladen werden. Bitte aktualisieren oder abmelden.','error');
+    message('accountMsg','Kundenprofil konnte nicht geladen werden. Die App versucht es erneut. Bei Bedarf lade die Seite neu oder melde dich erneut an.','error');
   }
 }
 function fillProfile(p){
@@ -343,7 +343,7 @@ function renderJobs(rows,publicationRows,completion=completionModel){
  orderText('pastJobsHeading','Meine Auftragshistorie');
  window.ND24DashboardLayout?.customerCounts(rows.filter(j=>liveCustomerJob(j,completion)).length,past.length);
 }
-let lastJobs=[],historySignature='',historyPollBusy=false,historyLoadSeq=0,historyReadFailed=false;
+let lastJobs=[],historySignature='',historyPollBusy=false,historyLoadSeq=0,historyReadFailed=false,lastHistoryPollAt=0;
 let renderedJobCards=new Map();
 const emptyCompletion=()=>({available:false,cases:new Map(),complaints:[],communicationAvailable:false,communication:new Map(),sig:'unavailable',offset:0});
 let completionModel=emptyCompletion();
@@ -585,16 +585,19 @@ function completedCheckoutInHistory(){
  return !!intent&&!!activeUser&&!!lastJobs.find(j=>j.id===intent.jobId&&j.status==='confirmed'&&j.bearbeitungsstatus==='completed')&&
   Array.from($('pastJobs').children).some(card=>card.dataset.jobId===intent.jobId);
 }
-async function refreshLiveHistory(){
+async function refreshLiveHistory(force=false){
  if(!activeUser||accountBusy||checkoutBusy||checkoutWrite||historyPollBusy||document.visibilityState==='hidden')return;
  if(document.activeElement?.matches?.('#jobs input,#jobs textarea,#jobs select,#pastJobs input,#pastJobs textarea,#pastJobs select'))return;
- if(!historyReadFailed&&!lastJobs.some(j=>liveCustomerJob(j)||j.bearbeitungsstatus==='completed'))return;
+ const live=lastJobs.some(j=>liveCustomerJob(j));
+ const now=Date.now(),interval=force?4000:(live||historyReadFailed?10000:30000);
+ if(lastHistoryPollAt&&now-lastHistoryPollAt<interval)return;
+ lastHistoryPollAt=now;
  const run=epoch;historyPollBusy=true;
  try{
   const [rows,completion]=await Promise.all([rpc('nd24_get_my_customer_jobs'),readCompletion()]);
   if(run===epoch){
    if(document.activeElement?.matches?.('#jobs input,#jobs textarea,#jobs select,#pastJobs input,#pastJobs textarea,#pastJobs select'))return;
-   if(historyReadFailed||jobSignature(rows)!==historySignature||completion.sig!==completionModel.sig)await loadJobs(run,rows,completion);
+   if(force||historyReadFailed||jobSignature(rows)!==historySignature||completion.sig!==completionModel.sig)await loadJobs(run,rows,completion);
    else message('historyStatus','');
   }
  }catch{
@@ -810,7 +813,7 @@ function resetCheckoutRuntime(){
  stripeUI?.reset();checkoutMode=null;
  checkoutData=null;checkoutOwner=null;checkoutBusy=false;checkoutWrite=false;
  checkoutBlocked=false;checkoutFresh=false;checkoutOffset=0;checkoutNote='';checkoutShown='';
- lastJobs=[];historySignature='';historyPollBusy=false;historyReadFailed=false;historyLoadSeq++;renderedJobCards.clear();completionModel=emptyCompletion();completionRequests.clear();
+ lastJobs=[];historySignature='';historyPollBusy=false;historyReadFailed=false;lastHistoryPollAt=0;historyLoadSeq++;renderedJobCards.clear();completionModel=emptyCompletion();completionRequests.clear();
  $('checkoutFinished').hidden=true;orderText('pastJobsHeading','Meine Auftragshistorie');
  $('contactSettings').open=false;
  $('checkoutConsent').checked=false;
@@ -1084,8 +1087,33 @@ async function initialize(){
     setInterval(updateOrderControls,1000);
     setInterval(updateCompletionClocks,1000);
     setInterval(()=>{if(document.visibilityState!=='hidden')syncCheckout(false)},5000);
-    setInterval(refreshLiveHistory,10000);
-    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){syncCheckout(false);refreshLiveHistory()}});
+    const syncStatus=$('nd24CustomerSync');
+    let syncTimer=0;
+    function reportSync(text){clearTimeout(syncTimer);syncStatus.textContent=text;syncStatus.hidden=!text;
+      if(text)syncTimer=setTimeout(()=>{syncStatus.hidden=true;syncStatus.textContent=''},4000);
+    }
+    function editingOrder(){return !!document.activeElement?.matches?.('#jobs input,#jobs textarea,#jobs select,#pastJobs input,#pastJobs textarea,#pastJobs select,#profileForm input,#profileForm textarea,#profileForm select,#nd24StripePanel select,#nd24StripePanel input,#nd24ComplaintPanel textarea,#nd24ComplaintPanel input,#nd24ComplaintPanel select');}
+    let recoveryAt=0;
+    async function refreshQuietly(force=false,gesture=false){
+      if(!activeUser||accountBusy||checkoutBusy||checkoutWrite||historyPollBusy||document.visibilityState==='hidden'||editingOrder())return;
+      // Recover transient initial profile-read failure; never overwrite a visible draft.
+      if($('profileForm').hidden){
+        if(Date.now()-recoveryAt<15000)return;
+        recoveryAt=Date.now();
+        $('refresh').click();
+        return;
+      }
+      if(gesture)reportSync('Aufträge werden geprüft …');
+      const run=epoch;await refreshLiveHistory(force);
+      if(run!==epoch)return;
+      if(force)await syncCheckout(false);
+      if(gesture&&run===epoch)reportSync(historyReadFailed?'Verbindung vorübergehend nicht verfügbar.':'');
+    }
+    setInterval(()=>{void refreshQuietly()},10000);
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){syncCheckout(false);void refreshQuietly(true)}});
+    window.addEventListener('pageshow',e=>{if(e.persisted)void refreshQuietly(true)});
+    window.addEventListener('online',()=>{void refreshQuietly(true)});
+    window.ND24DashboardLayout?.attachPullRefresh($('account'),()=>refreshQuietly(true,true),reportSync);
   }catch{loginScreen();message('authMsg','Die Verbindung zur Anmeldung konnte nicht hergestellt werden. Bitte versuche es später erneut.','error');$('send').disabled=!client}
 }
 initialize();

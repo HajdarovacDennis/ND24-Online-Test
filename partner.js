@@ -728,6 +728,7 @@ $('archiveMore').addEventListener('click',()=>{
 function showView(view){
 
  $('pageHeading').hidden=view==='dashboard';
+ $('logoutBtn').hidden=view!=='dashboard';
 
  if(view!=='dashboard'){
 
@@ -922,96 +923,48 @@ function scheduleBoard(b,first=false){
 }
 // Auftragsdaten aktualisieren, ohne die ganze Seite neu zu laden.
 function mountBoardRefresh(b){
- const root=$('dashboardView');
- if(!root||b.controls)return;
- const row=document.createElement('div');
- row.style.cssText='display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:14px 0';
- const button=document.createElement('button');
- button.type='button';
- button.className='btn secondary';
- button.style.cssText='width:auto;min-height:44px;padding:10px 16px';
- button.textContent='↻ Aufträge aktualisieren';
- const status=document.createElement('span');
- status.style.cssText='font-size:14px;color:#475467';
- status.setAttribute('role','status');
- row.append(button,status);
- $('businessSummary').before(row);
- let drag=null,last=0;
+ const root=$('dashboardView'),host=$('nd24PartnerSync');
+ if(!root||!host||b.controls)return;
+ const status=document.createElement('p');
+ status.className='nd24-sync-status';status.setAttribute('role','status');status.hidden=true;
+ host.append(status);
+ let busy=false,last=0,clearTimer=0;
  const ready=()=>board===b&&b.active&&currentUser&&partner&&partner.status!=='deleted'&&
   !root.classList.contains('hidden')&&!accountDeleteBusy&&!accountStateUncertain;
  const time=ms=>new Date(ms).toLocaleTimeString('de-DE');
- function pause(){
-  status.textContent='Abrufe pausiert bis '+time(b.next)+' Uhr.';
+ function report(text,temporary=false){
+  clearTimeout(clearTimer);status.textContent=text;status.hidden=!text;
+  if(temporary&&text)clearTimer=setTimeout(()=>report(''),4000);
  }
+ function pause(){report('Abrufe pausiert bis '+time(b.next)+' Uhr.');}
  async function refresh(){
-  if(!ready()||button.disabled)return;
+  if(!ready()||busy)return;
+  if(document.activeElement?.matches?.('input,textarea,select,[contenteditable]'))return;
   if(b.next>Date.now()){pause();return;}
-  // Mehrfachgesten behalten die letzte erfolgreiche Uhrzeit.
   if(last&&Date.now()-last<4000)return;
-  button.disabled=true;
-  status.textContent='Aufträge werden geladen …';
+  busy=true;report('Aufträge werden geprüft …');
   try{
    if(b.flight)await b.flight;
    if(!ready())return;
    if(b.next>Date.now()){pause();return;}
-   if(b.flight){status.textContent='Aktualisierung läuft bereits.';return;}
-   last=Date.now();
-   await refreshAllJobs(true);
+   if(b.flight){report('');return;}
+   last=Date.now();await refreshAllJobs(true);
    if(!ready())return;
    if(b.next>Date.now())pause();
-   else if(b.flight)status.textContent='Aktualisierung läuft …';
-   else status.textContent='Aufträge aktualisiert um '+time(Date.now())+' Uhr.';
-  }finally{button.disabled=false;}
+   else report('');
+  }finally{busy=false;}
  }
- button.addEventListener('click',refresh);
- const top=()=>Math.max(window.scrollY||0,document.scrollingElement?.scrollTop||0,root.scrollTop||0)<=1;
- function cancel(){
-  if(drag?.pulled)status.textContent=drag.previous;
-  drag=null;
- }
- function start(e){
-  cancel();
-  if(!ready()||button.disabled||e.touches.length!==1||!top()||
-   e.target.closest?.('input,textarea,select,button,label,a,summary,[contenteditable],dialog'))return;
-  const t=e.touches[0];
-  if(t.clientX<24||t.clientX>window.innerWidth-24)return;
-  drag={x:t.clientX,y:t.clientY,previous:status.textContent};
- }
- function move(e){
-  if(!drag)return;
-  if(e.touches.length!==1||!ready()||!top()){cancel();return;}
-  const t=e.touches[0],dy=t.clientY-drag.y,dx=Math.abs(t.clientX-drag.x);
-  if(dy<0||dx>Math.max(10,dy*0.7)){cancel();return;}
-  if(dy<=0)return;
-  if(e.cancelable)e.preventDefault();
-  drag.pulled=true;
-  drag.armed=dy>=80;
-  if(last&&Date.now()-last<4000&&b.next<=Date.now()){
-   status.textContent=drag.previous;
-   return;
-  }
-  status.textContent=drag.armed?'Loslassen zum Aktualisieren':'Zum Aktualisieren weiterziehen';
- }
- function end(e){
-  const go=drag?.armed&&e.touches.length===0&&top();
-  cancel();
-  if(go){
-   if(e.cancelable)e.preventDefault();
-   void refresh();
-  }
- }
- const listeners={touchstart:start,touchmove:move,touchend:end,touchcancel:cancel};
- for(const [name,fn] of Object.entries(listeners))root.addEventListener(name,fn,{passive:name!=='touchmove'&&name!=='touchend'});
+ // The gesture helper returns a cleanup function; each board gets its own listeners.
+ const detach=window.ND24DashboardLayout?.attachPullRefresh(root,refresh,text=>{
+  if(b.next>Date.now()){pause();return;}
+  if(!busy)report(text);
+ });
  b.controls={
   sync(){
    if(b.next>Date.now())pause();
-   else if(!button.disabled&&status.textContent.startsWith('Abrufe pausiert'))status.textContent='';
-   else if(!button.disabled&&status.textContent.startsWith('Aktualisierung läuft'))status.textContent='';
+   else if(!busy&&status.textContent.startsWith('Abrufe pausiert'))report('');
   },
-  destroy(){
-   for(const [name,fn] of Object.entries(listeners))root.removeEventListener(name,fn);
-   row.remove();
-  }
+  destroy(){clearTimeout(clearTimer);detach?.();status.remove();}
  };
 }
 function startJobsRefresh(){
@@ -1030,6 +983,8 @@ document.addEventListener?.('visibilitychange',()=>{
   if(b===board&&b.active&&!b.flight&&!b.next)void refreshAllJobs();
  },250+Math.random()*1750);
 });
+window.addEventListener('online',()=>{const b=board;if(b.active&&!b.flight&&b.next<=Date.now())void refreshAllJobs(true)});
+window.addEventListener('pageshow',e=>{const b=board;if(e.persisted&&b.active&&!b.flight&&b.next<=Date.now())void refreshAllJobs(true)});
 async function refreshAllJobs(full=true){
  const b=board;
  if(!currentUser||!partner||accountDeleteBusy||accountStateUncertain||partner.status==='deleted')return;
@@ -2803,6 +2758,7 @@ async function loadPartnerOnce(){
   $('notice').textContent.trim()===
 
   'Bitte anmelden oder einen Partnerzugang registrieren.'
+  ||$('notice').textContent.trim()==='Erfolgreich angemeldet.'
 
  ){
 
@@ -2841,7 +2797,7 @@ async function loadPartnerOnce(){
   resetPostcodes();
 
   $('approvalText').textContent=
-   'Dein Betrieb ist deaktiviert. Falls die Kontolöschung noch nicht abgeschlossen ist, kannst du sie oben bei den Kontoaktionen erneut versuchen.';
+   'Dein Betrieb ist deaktiviert. Falls die Kontolöschung noch nicht abgeschlossen ist, kannst du sie bei den Kontoaktionen erneut versuchen.';
 
   $('approvalText').className='status error';
 
@@ -2852,7 +2808,7 @@ async function loadPartnerOnce(){
  if(approved){
 
   $('approvalText').textContent=
-   'Dein Betrieb ist freigeschaltet.';
+   'Freigeschaltet';
 
   $('approvalText').className='status success';
 
@@ -4306,6 +4262,8 @@ function renderAccountControls(){
   'hidden',
   locked
  );
+ const personal=$('nd24PartnerPersonal'),destination=$(locked?'nd24LockedTools':'nd24BusinessAccount');
+ if(personal.parentNode!==destination)destination.append(personal);
 
  if(locked){
 

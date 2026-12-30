@@ -42,6 +42,35 @@
   n.hidden=!good;
   if(good&&n.textContent!==String(value))n.textContent=String(value);
  }
+ function attachPullRefresh(root,refresh,report){
+  if(!root)return;
+  let drag=null,last=0;
+  const top=()=>Math.max(window.scrollY||0,document.scrollingElement?.scrollTop||0)<=1;
+  function cancel(){if(drag?.pulled)report('');drag=null;}
+  function start(e){
+   cancel();
+   if(e.touches.length!==1||!top()||e.target.closest?.('input,textarea,select,button,label,a,summary,[contenteditable],dialog'))return;
+   const t=e.touches[0];if(t.clientX<24||t.clientX>window.innerWidth-24)return;
+   drag={x:t.clientX,y:t.clientY,armed:false,pulled:false};
+  }
+  function move(e){
+   if(!drag)return;
+   if(e.touches.length!==1||!top()){cancel();return;}
+   const t=e.touches[0],dy=t.clientY-drag.y,dx=Math.abs(t.clientX-drag.x);
+   if(dy<0||dx>Math.max(10,dy*.7)){cancel();return;}
+   if(dy<=12)return;
+   if(e.cancelable)e.preventDefault();
+   drag.pulled=true;drag.armed=dy>=80;
+   report(drag.armed?'Loslassen zum Aktualisieren':'Zum Aktualisieren weiterziehen');
+  }
+  function end(e){
+   const go=drag?.armed&&e.touches.length===0&&top();cancel();
+   if(go&&(!last||Date.now()-last>=4000)){last=Date.now();if(e.cancelable)e.preventDefault();void refresh();}
+  }
+  const listeners={touchstart:start,touchmove:move,touchend:end,touchcancel:cancel};
+  for(const [name,fn] of Object.entries(listeners))root.addEventListener(name,fn,{passive:name!=='touchmove'&&name!=='touchend'});
+  return ()=>{drag=null;for(const [name,fn] of Object.entries(listeners))root.removeEventListener(name,fn)};
+ }
  const tabs=['active','past','profile'];
  let customerTab='active';
  function customerSelect(name,focus=false){
@@ -91,7 +120,7 @@
   const observer=new MutationObserver(refresh);
   lists.forEach(id=>{const n=byId(id);if(n)observer.observe(n,{childList:true})});refresh();
  }
- window.ND24DashboardLayout={foldCard,reset,count,customerSelect,customerReset,
+ window.ND24DashboardLayout={foldCard,reset,count,customerSelect,customerReset,attachPullRefresh,
   customerCounts:(active,past)=>{count('nd24CustomerActiveCount',active);count('nd24CustomerPastCount',past)},
   customerTab:()=>customerTab};
 })();

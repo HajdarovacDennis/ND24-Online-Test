@@ -11,14 +11,17 @@
 <link rel="stylesheet" href="./global.css">
 <link rel="stylesheet" href="./partner.css">
 <link rel="stylesheet" href="./nd24-complaints-ui.css?v=online-beschwerde-ablauf-v2">
-<link rel="stylesheet" href="./nd24-dashboard-layout.css?v=dashboard-v1">
+<link rel="stylesheet" href="./nd24-dashboard-layout.css?v=dashboard-v2">
 </head>
 
-<body>
-<aside class="nd24-local-banner"><strong>ONLINE-TEST · Nur fiktive Daten · Keine echten Zahlungen</strong></aside>
-<header>
-<a href="index.html">NOTDIENST 24 · Partnerbereich</a>
-<a href="index.html">Startseite</a>
+<body class="nd24-dashboard-page nd24-partner-page">
+<header class="nd24-app-header">
+ <div class="nd24-app-bar">
+  <div class="nd24-brand"><a class="nd24-brand-logo" href="./index.html" aria-label="Notdienst 24 – Startseite">NOTDIENST <span>24</span></a><span class="nd24-test-indicator">Test · Keine echten Zahlungen</span></div>
+  <nav class="nd24-header-actions" aria-label="Navigation">
+   <a class="nd24-header-btn" href="./index.html">Zur Startseite</a>
+  </nav>
+ </div>
 </header>
 
 <main class="wrap">
@@ -168,22 +171,6 @@ Betriebsdaten speichern
 
 <div class="panel dashboard-head">
 
-<div class="topline">
-
-<h1>Mein Partner-Dashboard</h1>
-
-<div class="account-actions" aria-label="Kontoaktionen">
-
-<button class="btn secondary" id="logoutBtn" type="button">
-Abmelden
-</button>
-
-
-
-</div>
-
-</div>
-
 <p id="accountDeleteDescription" class="account-description muted" hidden>
 Wenn du dein Partnerkonto löschst, endet der Zugriff auf den Partnerbereich.
 Bereits abgeschlossene Aufträge und Angebote bleiben in der Historie erhalten.
@@ -194,32 +181,7 @@ Bei laufenden verbindlichen Aufträgen ist die Löschung nicht möglich.
 
 <p id="approvalText" class="status"></p>
 
-<div id="businessSummary"></div>
-<details class="nd24-account-tools"><summary>Konto und Sicherheit</summary><button class="btn danger-outline" id="deleteAccountBtn"
-type="button" aria-describedby="accountDeleteDescription">
-Konto löschen
-</button>
-<details id="pkAddBox" hidden style="margin:16px 0;padding:16px;background:#f6f9fc;border:1px solid #d5deea;border-radius:14px">
-<summary style="cursor:pointer;font-weight:700;font-size:18px">Meine Passkeys verwalten</summary>
-<p>Gib jedem Passkey einen eigenen Namen. Ein Passkey kann auf mehreren Geräten verfügbar sein. Alle Zeiten gelten für Berlin.</p>
-<div style="display:flex;gap:8px;flex-wrap:wrap">
-<button type="button" class="btn secondary" id="pkAdd">Passkey hinzufügen</button>
-<button type="button" class="btn secondary" id="pkRefresh">Liste aktualisieren</button>
-</div>
-<p id="pkAddInfo" role="status"></p>
-<p id="pkListInfo" role="status"></p>
-<div id="pkList"></div>
-<p style="font-size:14px">Beim Entfernen wird der Zugang für diesen Passkey bei Notdienst 24 gesperrt. Der Eintrag im Passwortmanager kann erhalten bleiben. Bei Geräteverlust musst du offene Sitzungen separat beenden. Dein Passwort bleibt gültig.</p>
-</details>
-
-<details id="sessionBox" hidden style="margin:16px 0;padding:16px;background:#f6f9fc;border:1px solid #d5deea;border-radius:14px">
-<summary style="cursor:pointer;font-weight:700;font-size:18px">Geräte und Sitzungen</summary>
-<p>Diese Sitzung bleibt aktiv. Mit aktivem Sitzungsschutz sperrt die Daten-API neue Zugriffe anderer Sitzungen. Bereits sichtbare Daten verschwinden erst, wenn die App die Abmeldung erkennt.</p>
-<button type="button" class="btn secondary" id="endOthers" style="width:100%;min-height:48px;white-space:normal">Alle anderen Sitzungen abmelden</button>
-<p id="sessionInfo" role="status" aria-live="polite"></p>
-<p style="font-size:15px"><strong>Gerät verloren?</strong> Offene Sitzungen, Passkeys und Push-Abos sind getrennt. Passkeys und Push sind in dieser Teststufe deaktiviert.</p>
-</details>
-</details>
+<div id="nd24LockedTools"></div>
 <div class="availability-row">
 
 <label for="online">
@@ -228,7 +190,7 @@ Konto löschen
 
 <span>
 Jetzt verfügbar
-<small>Nur freigeschaltete Betriebe können Aufträge erhalten.</small>
+<small>Bestimmt, ob dir neue Anfragen angezeigt werden.</small>
 </span>
 
 </label>
@@ -237,9 +199,10 @@ Jetzt verfügbar
 
 </div>
 
+<div id="nd24PartnerSync"></div>
 <div id="partnerOperations">
 
-<nav class="workspace-tabs nd24-tabs" role="tablist" aria-label="Partner-Dashboard"><button type="button" class="workspace-tab" role="tab" id="offersTab" aria-controls="offersPanel" aria-selected="false" tabindex="-1">Anfragen<span class="nd24-tab-count" id="nd24OfferCount" hidden></span></button><button type="button" class="workspace-tab" role="tab" id="ordersTab" aria-controls="ordersPanel" aria-selected="true" tabindex="0">Aufträge<span class="nd24-tab-count" id="nd24OrderCount" hidden></span></button><button type="button" class="workspace-tab" role="tab" id="archiveTab" aria-controls="archivePanel" aria-selected="false" tabindex="-1">Historie<span class="history-count" id="historyCount" hidden></span></button><button type="button" class="workspace-tab" role="tab" id="businessTab" aria-controls="businessPanel" aria-selected="false" tabindex="-1">Betrieb</button></nav>
+<nav class="workspace-tabs nd24-tabs" role="tablist" aria-label="Partner-Dashboard"><button type="button" class="workspace-tab" role="tab" id="offersTab" aria-controls="offersPanel" aria-selected="false" tabindex="-1">Anfragen<span class="nd24-tab-count" id="nd24OfferCount" hidden></span></button><button type="button" class="workspace-tab" role="tab" id="ordersTab" aria-controls="ordersPanel" aria-selected="true" tabindex="0">Aufträge<span class="nd24-tab-count" id="nd24OrderCount" hidden></span></button><button type="button" class="workspace-tab" role="tab" id="archiveTab" aria-controls="archivePanel" aria-selected="false" tabindex="-1">Historie<span class="history-count" id="historyCount" hidden></span></button><button type="button" class="workspace-tab" role="tab" id="businessTab" aria-controls="businessPanel" aria-selected="false" tabindex="-1">Persönliches</button></nav>
 <section id="offersPanel" class="workspace-panel nd24-pane" role="tabpanel" aria-labelledby="offersTab" hidden><section class="offer-layout nd24-dashboard-layout" aria-label="Echtzeit-Angebote"><details class="nd24-group" open><summary>Neue Notdienstanfragen</summary><div class="nd24-group-content"><p class="offer-note">
 Kunden sammeln Angebote bis zu zehn Minuten.
 Deine Angebotsabgabe ist noch keine Auftragsbestätigung.
@@ -263,7 +226,37 @@ Deine angenommenen Aufträge werden geladen.
 <div class="empty">Auftragsstatus wird geladen.</div>
 </div>
 </div></details></section>
-<section id="businessPanel" class="workspace-panel nd24-pane" role="tabpanel" aria-labelledby="businessTab" hidden><!-- EINSTELLUNGSBUTTONS -->
+<section id="businessPanel" class="workspace-panel nd24-pane" role="tabpanel" aria-labelledby="businessTab" hidden><div id="nd24BusinessAccount"><section class="panel nd24-partner-personal" id="nd24PartnerPersonal"><h2>Mein Betrieb</h2><div id="businessSummary"></div>
+<details class="nd24-account-tools"><summary>Konto und Sicherheit</summary>
+<details id="pkAddBox" hidden style="margin:16px 0;padding:16px;background:#f6f9fc;border:1px solid #d5deea;border-radius:14px">
+<summary style="cursor:pointer;font-weight:700;font-size:18px">Meine Passkeys verwalten</summary>
+<p>Gib jedem Passkey einen eigenen Namen. Ein Passkey kann auf mehreren Geräten verfügbar sein. Alle Zeiten gelten für Berlin.</p>
+<div style="display:flex;gap:8px;flex-wrap:wrap">
+<button type="button" class="btn secondary" id="pkAdd">Passkey hinzufügen</button>
+<button type="button" class="btn secondary" id="pkRefresh">Liste aktualisieren</button>
+</div>
+<p id="pkAddInfo" role="status"></p>
+<p id="pkListInfo" role="status"></p>
+<div id="pkList"></div>
+<p style="font-size:14px">Beim Entfernen wird der Zugang für diesen Passkey bei Notdienst 24 gesperrt. Der Eintrag im Passwortmanager kann erhalten bleiben. Bei Geräteverlust musst du offene Sitzungen separat beenden. Dein Passwort bleibt gültig.</p>
+</details>
+
+<details id="sessionBox" hidden style="margin:16px 0;padding:16px;background:#f6f9fc;border:1px solid #d5deea;border-radius:14px">
+<summary style="cursor:pointer;font-weight:700;font-size:18px">Geräte und Sitzungen</summary>
+<p>Diese Sitzung bleibt aktiv. Mit aktivem Sitzungsschutz sperrt die Daten-API neue Zugriffe anderer Sitzungen. Bereits sichtbare Daten verschwinden erst, wenn die App die Abmeldung erkennt.</p>
+<button type="button" class="btn secondary" id="endOthers" style="width:100%;min-height:48px;white-space:normal">Alle anderen Sitzungen abmelden</button>
+<p id="sessionInfo" role="status" aria-live="polite"></p>
+<p style="font-size:15px"><strong>Gerät verloren?</strong> Offene Sitzungen, Passkeys und Push-Abos sind getrennt. Passkeys und Push sind in dieser Teststufe deaktiviert.</p>
+</details>
+</details>
+<div class="nd24-personal-actions"><h2>Kontoverwaltung</h2><button class="nd24-account-signout" type="button" id="logoutBtn" hidden>Abmelden</button>
+<button class="btn danger-outline" id="deleteAccountBtn"
+type="button" aria-describedby="accountDeleteDescription">
+Konto löschen
+</button>
+</div>
+</section></div>
+<!-- EINSTELLUNGSBUTTONS -->
 
 <div class="settings-nav" role="group" aria-label="Meine Einstellungen">
 
@@ -526,9 +519,9 @@ Weitere Tage anzeigen
 <script src="./nd24-online-config.js?v=online-test-v1"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
-<script src="./nd24-dashboard-layout.js?v=dashboard-v1"></script>
+<script src="./nd24-dashboard-layout.js?v=dashboard-v2"></script>
 <script src="./nd24-complaints-ui.js?v=dashboard-v1"></script>
-<script src="./partner.js?v=dashboard-v1"></script>
+<script src="./partner.js?v=dashboard-v2"></script>
 
 </body>
 </html>

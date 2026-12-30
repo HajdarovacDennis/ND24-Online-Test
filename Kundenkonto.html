@@ -13,12 +13,17 @@
 <link rel="stylesheet" href="./kundenkonto.css?v=online-abnahme-v1">
 <link rel="stylesheet" href="./nd24-complaints-ui.css?v=online-beschwerde-ablauf-v2">
 <link rel="stylesheet" href="./nd24-stripe-kunden.css?v=20261229-status1">
-<link rel="stylesheet" href="./nd24-dashboard-layout.css?v=dashboard-v1">
+<link rel="stylesheet" href="./nd24-dashboard-layout.css?v=dashboard-v2">
 </head>
-<body>
-<aside class="nd24-local-banner"><strong>ONLINE-TEST · Nur fiktive Daten · Keine echten Zahlungen</strong></aside>
-<header><div class="bar"><a class="logo" href="./index.html">NOTDIENST <span>24</span></a><nav class="nav" aria-label="Navigation"><a href="./index.html">Zur Startseite</a><a href="./Kunden.html?konto=1&amp;neu=1">Notdienst anfragen</a><button type="button" class="secondary" id="logout" hidden>Abmelden</button></nav></div></header>
-<div class="banner">Konzeptdemo · Nur mit eigenen Test-E-Mail-Adressen und fiktiven Auftragsdaten testen.</div>
+<body class="nd24-dashboard-page nd24-customer-page">
+<header class="nd24-app-header">
+ <div class="nd24-app-bar">
+  <div class="nd24-brand"><a class="nd24-brand-logo" href="./index.html" aria-label="Notdienst 24 – Startseite">NOTDIENST <span>24</span></a><span class="nd24-test-indicator">Test · Keine echten Zahlungen</span></div>
+  <nav class="nd24-header-actions" aria-label="Navigation">
+   <a class="nd24-header-btn" href="./index.html">Zur Startseite</a>
+  </nav>
+ </div>
+</header>
 <main>
 <section id="checkoutLoginHint" class="card auth" hidden aria-labelledby="checkoutLoginTitle">
 <h2 id="checkoutLoginTitle">Dein ausgewähltes Angebot</h2>
@@ -53,13 +58,10 @@
 
 </section>
 <section id="account" hidden>
-<div class="heading"><div><h1>Mein Kundenkonto</h1><p class="muted" id="accountEmail"></p></div><button id="refresh" class="dashboard-refresh" type="button">↻ Aufträge aktualisieren</button></div>
+<button id="refresh" type="button" hidden>Aufträge aktualisieren</button>
+<p id="nd24CustomerSync" class="nd24-sync-status" role="status" hidden></p>
 <div class="info" id="accountMsg" role="status" hidden></div>
-<nav class="nd24-tabs" role="tablist" aria-label="Kundenkonto"><button type="button" class="nd24-tab" role="tab" id="nd24CustomerTab-active" aria-controls="nd24CustomerPane-active" aria-selected="true" tabindex="0">Aktiv<span class="nd24-tab-count" id="nd24CustomerActiveCount" hidden></span></button><button type="button" class="nd24-tab" role="tab" id="nd24CustomerTab-past" aria-controls="nd24CustomerPane-past" aria-selected="false" tabindex="-1">Historie<span class="nd24-tab-count" id="nd24CustomerPastCount" hidden></span></button><button type="button" class="nd24-tab" role="tab" id="nd24CustomerTab-profile" aria-controls="nd24CustomerPane-profile" aria-selected="false" tabindex="-1">Profil</button></nav><section id="nd24CustomerPane-active" class="nd24-pane" role="tabpanel" aria-labelledby="nd24CustomerTab-active"><div class="account-actions nd24-new-request">
-<a class="btn full" id="accountRequest" style="display:block" href="./Kunden.html?konto=1&amp;neu=1" hidden>Neue Notdienstanfrage</a>
-<p class="small muted" id="accountRequestHint">Speichere zuerst dein Kundenprofil, um mit deinen Kontaktdaten eine Anfrage zu starten. <button class="nd24-profile-link" type="button" data-nd24-profile>Profil einrichten</button></p>
-
-</div><section class="dashboard-orders" aria-labelledby="activeJobsHeading">
+<nav class="nd24-tabs" role="tablist" aria-label="Kundenkonto"><button type="button" class="nd24-tab" role="tab" id="nd24CustomerTab-active" aria-controls="nd24CustomerPane-active" aria-selected="true" tabindex="0">Aktiv<span class="nd24-tab-count" id="nd24CustomerActiveCount" hidden></span></button><button type="button" class="nd24-tab" role="tab" id="nd24CustomerTab-past" aria-controls="nd24CustomerPane-past" aria-selected="false" tabindex="-1">Historie<span class="nd24-tab-count" id="nd24CustomerPastCount" hidden></span></button><button type="button" class="nd24-tab" role="tab" id="nd24CustomerTab-profile" aria-controls="nd24CustomerPane-profile" aria-selected="false" tabindex="-1">Persönliches</button></nav><section id="nd24CustomerPane-active" class="nd24-pane" role="tabpanel" aria-labelledby="nd24CustomerTab-active"><section class="dashboard-orders" aria-labelledby="activeJobsHeading">
 <h2 id="activeJobsHeading">Meine laufenden Aufträge</h2>
 <div id="historyStatus" class="info" role="status" hidden></div>
 <div id="checkoutFinished" class="info ok" role="status" hidden>Dein Auftrag wurde abgeschlossen. <a href="#pastJobsHeading">Zur Auftragshistorie</a></div>
@@ -95,7 +97,7 @@
 <div id="pastJobs" class="jobs"></div>
 </section></section>
 <section id="nd24CustomerPane-profile" class="nd24-pane" role="tabpanel" aria-labelledby="nd24CustomerTab-profile" hidden><section class="card account-settings" aria-labelledby="settingsHeading">
-<h2 id="settingsHeading">Kontoeinstellungen</h2>
+<div class="nd24-personal-title"><h1 id="settingsHeading">Mein Kundenkonto</h1><p class="muted" id="accountEmail"></p></div>
 <details class="settings-block" id="contactSettings">
 <summary>Meine Kontaktdaten</summary>
 <div class="settings-content">
@@ -127,7 +129,12 @@
 <button type="button" id="ckOthers" class="secondary">Alle anderen Sitzungen abmelden</button>
 </div>
 </details>
+<div class="account-actions nd24-personal-request">
+<a class="btn full" id="accountRequest" style="display:block" href="./Kunden.html?konto=1&amp;neu=1" hidden>Neue Notdienstanfrage</a>
+<p class="small muted" id="accountRequestHint" hidden>Speichere zuerst deine Kontaktdaten, um eine Anfrage zu starten.</p>
 
+</div>
+<div class="nd24-personal-actions"><h2>Kontoverwaltung</h2><button class="nd24-account-signout" type="button" id="logout" hidden>Abmelden</button></div>
 </section>
 </section>
 
@@ -136,9 +143,9 @@
 <footer><a href="./Rechtliches.html#datenschutz">Datenschutz</a> · <a href="./Rechtliches.html">Rechtliches</a></footer>
 <script src="./nd24-online-config.js?v=online-test-v1"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="./nd24-dashboard-layout.js?v=dashboard-v1"></script>
+<script src="./nd24-dashboard-layout.js?v=dashboard-v2"></script>
 <script src="./nd24-complaints-ui.js?v=dashboard-v1"></script>
 <script src="./nd24-stripe-kunden.js?v=dashboard-v1"></script>
-<script src="./kundenkonto.js?v=dashboard-v1"></script>
+<script src="./kundenkonto.js?v=dashboard-v2"></script>
 </body>
 </html>

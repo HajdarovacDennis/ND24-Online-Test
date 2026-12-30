@@ -907,6 +907,12 @@ async function sendReports(b,m){
 }
 
 let board=newBoard();
+// Eine laufende Zahlungspruefung bleibt aktiv, auch wenn die Angebotsfrist
+// inzwischen abgelaufen ist. Erst der Server entscheidet den Angebotsstatus.
+function offerNeedsRefresh(o){
+ return o.status==='payment_pending'||(o.status==='offered'&&
+  (!Number.isFinite(Date.parse(o.expires_at))||Date.parse(o.expires_at)>Date.now()));
+}
 function newBoard(){
  return {ticks:0,pending:false,assigned:false,legacy:false,flight:null,again:false,failures:0,probe:null,next:0,stale:new Set(),notes:new Map(),active:false};
 }
@@ -1150,8 +1156,7 @@ async function readDashboard(b,full){
   return;
  }
  b.ticks=tick;
- if(sent)b.pending=sent.some(o=>o.status==='offered'&&
-  (!Number.isFinite(Date.parse(o.expires_at))||Date.parse(o.expires_at)>Date.now()));
+ if(sent)b.pending=sent.some(offerNeedsRefresh);
  if(result.history?.data)b.assigned=result.history.data.some(o=>o.bearbeitungsstatus!=='completed');
  if(result.jobs?.data)b.legacy=result.jobs.data.length>0;
  if(!online||!approved)b.legacy=false;
@@ -2551,10 +2556,10 @@ function paintSentOffers(list){
  }
  syncArrivalLabels();
 
- // Kalendertag in Deutschland, analog zur Auftragshistorie.
+ // Heutige Angebote und offene Zahlungspruefungen auch vom Vortag.
  // Bei jeder Aktualisierung neu berechnen (auch über Mitternacht).
  const today=archiveDateKey(new Date());
- const dailyOffers=list.filter(o=>archiveDateKey(o.created_at)===today);
+ const dailyOffers=list.filter(o=>archiveDateKey(o.created_at)===today||o.status==='payment_pending');
  const signature=JSON.stringify(dailyOffers);
 
  if(signature===sentSignature)return;
@@ -2565,7 +2570,7 @@ function paintSentOffers(list){
 
   offerEmpty(
    'offerSent',
-   'Du hast heute noch keine Angebote abgegeben.'
+   'Keine heutigen Angebote oder laufenden Zahlungsprüfungen.'
   );
 
   return;
@@ -2581,8 +2586,13 @@ function paintSentOffers(list){
    'order-waiting'
   ],
 
+  payment_pending:[
+   'Kundenzahlung wird geprüft · Ergebnis offen',
+   'order-waiting'
+  ],
+
   selected:[
-   'Vom Kunden ausgewählt · Demo-Zahlung',
+   'Vom Kunden ausgewählt',
    'order-confirmed'
   ],
 

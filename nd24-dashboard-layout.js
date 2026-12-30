@@ -3,6 +3,25 @@
  'use strict';
  const byId=id=>document.getElementById(id);
  const states=new Map();
+ const notices=new Map();
+ function clearSuccess(id){
+  const n=byId(id),item=notices.get(id);
+  if(item)clearTimeout(item.timer);
+  notices.delete(id);
+  if(n&&item&&n.textContent===item.text&&n.classList.contains(item.type)){
+   n.textContent='';n.hidden=true;
+  }
+ }
+ function temporarySuccess(id,type){
+  const n=byId(id),old=notices.get(id);
+  if(old)clearTimeout(old.timer);
+  notices.delete(id);
+  if(!n||!type||n.hidden||!n.textContent||!n.classList.contains(type))return;
+  const item={text:n.textContent,type,timer:null};
+  item.timer=setTimeout(()=>{if(notices.get(id)===item)clearSuccess(id)},4000);
+  notices.set(id,item);
+ }
+ function openGroup(id){const n=byId(id);if(n)n.open=true;}
  const make=(tag,cls)=>{const n=document.createElement(tag);if(cls)n.className=cls;return n};
  function reset(scope){
   for(const key of states.keys())if(key.startsWith(scope+':'))states.delete(key);
@@ -75,6 +94,7 @@
  let customerTab='active';
  function customerSelect(name,focus=false){
   if(!tabs.includes(name))return;
+  if(customerTab!==name)clearSuccess("accountMsg");
   customerTab=name;
   for(const key of tabs){
    const b=byId('nd24CustomerTab-'+key),p=byId('nd24CustomerPane-'+key);
@@ -85,6 +105,7 @@
   }
  }
  function customerReset(){
+  clearSuccess('accountMsg');
   reset('customer');reset('stripe');reset('customer-complaint');
   customerSelect('active');
   count('nd24CustomerActiveCount',null);count('nd24CustomerPastCount',null);
@@ -109,18 +130,22 @@
  }
  // Counts for the partner show only actual rendered cards, never inferred paid/accepted states.
  if(byId('dashboardView')){
-  const lists=['offerJobs','jobs','history','complaintOrders','nd24ComplaintPanel'];
-  const size=id=>Array.from(byId(id)?.children||[]).filter(n=>n.classList.contains('job')).length;
+  const lists=['offerJobs','offerSent','jobs','history','complaintOrders','nd24ComplaintPanel'];
+  const cards=id=>Array.from(byId(id)?.children||[]).filter(n=>n.classList.contains('job'));
+  const unique=(...ids)=>new Set(ids.flatMap(id=>cards(id).map(n=>n.dataset.jobId||n))).size;
   const refresh=()=>{
-   count('nd24OfferCount',size('offerJobs')+size('jobs')||null);
-   count('nd24OrderCount',size('history')+size('complaintOrders')||null);
+   const fresh=unique('offerJobs'),sent=unique('offerSent'),legacy=unique('jobs');
+   const running=unique('history'),complaints=unique('complaintOrders');
+   count('nd24OfferCount',unique('offerJobs','offerSent','jobs')||null);
+   count('nd24OrderCount',unique('history','complaintOrders')||null);
+   for(const [id,n] of [['nd24NewOffersCount',fresh],['nd24SentOffersCount',sent],['nd24LegacyCount',legacy],['nd24RunningCount',running],['nd24ComplaintCount',complaints]])count(id,n||null);
    const alert=byId('nd24ComplaintAlert');
-   if(alert)alert.hidden=!(size('complaintOrders')||byId('nd24ComplaintPanel')?.querySelector('.nd24-c-card'));
+   if(alert)alert.hidden=!(complaints||byId('nd24ComplaintPanel')?.querySelector('.nd24-c-card'));
   };
   const observer=new MutationObserver(refresh);
   lists.forEach(id=>{const n=byId(id);if(n)observer.observe(n,{childList:true})});refresh();
  }
- window.ND24DashboardLayout={foldCard,reset,count,customerSelect,customerReset,attachPullRefresh,
+ window.ND24DashboardLayout={foldCard,reset,count,customerSelect,customerReset,attachPullRefresh,temporarySuccess,clearSuccess,openGroup,
   customerCounts:(active,past)=>{count('nd24CustomerActiveCount',active);count('nd24CustomerPastCount',past)},
   customerTab:()=>customerTab};
 })();

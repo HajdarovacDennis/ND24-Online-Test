@@ -52,7 +52,7 @@ const stripeUI=window.ND24StripeCustomer?.create({
   if(!orderContextValid(ctx)||result?.id!==job||result.status!=='timeout'||result.search_closed!==true)throw Error('CANCEL_UNCONFIRMED');
  }
 });
-function message(target,text,type=''){let e=$(target);e.textContent=text;e.className='info'+(type?' '+type:'');e.hidden=!text}
+function message(target,text,type=''){let e=$(target);e.textContent=text;e.className='info'+(type?' '+type:'');e.hidden=!text;if(target==='accountMsg')window.ND24DashboardLayout?.temporarySuccess?.(target,type==='ok'?'ok':null)}
 function setMode(mode){if(mode!=='account')window.ND24DashboardLayout?.customerReset();for(const id of ['loading','login','account'])$(id).hidden=id!==mode;$('logout').hidden=mode!=='account'}
 function authError(err){
   if(err?.status===429 || /rate.limit|over_email/i.test(err?.code||''))return 'Zu viele Anfragen. Bitte warte etwas, bevor du es erneut versuchst.';
@@ -222,6 +222,7 @@ function reviewForm(j){
    await accountAction(async run=>{
     const ok=await rpc('nd24_submit_platform_review',{p_job_id:j.id,p_rating:Number(rating),p_problem_geloest:solved==='true',p_kommentar:comment.value.trim(),p_publish:publish});
     if(ok!==true)throw Error('review');if(run!==epoch)return;
+    pendingFinalReview.delete(j.id);
     message('accountMsg','Deine Notdienst24-Bewertung wurde gespeichert. Vielen Dank!','ok');await loadJobs(run);
    },button);
   }finally{publicButton.disabled=privateButton.disabled=false;}
@@ -272,8 +273,14 @@ function renderJobs(rows,publicationRows,completion=completionModel){
  // always belong to history, independent of selection, payment panel or token.
  const detailedId=checkoutIsBound()&&checkoutData?checkoutData.id:null;
  const detailedActive=rows.some(j=>j.id===detailedId&&liveCustomerJob(j,completion)&&j.bearbeitungsstatus!=='completed');
- const active=rows.filter(j=>liveCustomerJob(j,completion)&&(j.id!==detailedId||j.bearbeitungsstatus==='completed'));
- const past=rows.filter(j=>!liveCustomerJob(j,completion));
+ const finalReview=j=>{
+  const c=completion.cases.get(j.id);
+  if(publications.has(j.id)){pendingFinalReview.delete(j.id);return false;}
+  return pendingFinalReview.has(j.id)&&reviewsAvailable&&completion.available&&
+   j.status==='confirmed'&&j.bearbeitungsstatus==='completed'&&c?.acceptance_state==='accepted'&&!!c.release_at&&!c.open_complaint_id;
+ };
+ const active=rows.filter(j=>finalReview(j)||(liveCustomerJob(j,completion)&&(j.id!==detailedId||j.bearbeitungsstatus==='completed')));
+ const past=rows.filter(j=>!finalReview(j)&&!liveCustomerJob(j,completion));
  function line(card,label,value){
   if(!value)return;
   const p=el('p');p.append(el('strong',label+' '),el('span',String(value)));card.append(p);
@@ -285,7 +292,7 @@ function renderJobs(rows,publicationRows,completion=completionModel){
    const completionCase=completion.cases.get(j.id);
    const completionComplaints=completion.complaints.filter(c=>c.job_id===j.id);
    const communicationRows=Array.from(completion.communication.values()).filter(c=>c.job_id===j.id);
-   const sig=JSON.stringify([j,reviewsAvailable,publications.get(j.id)||null,completion.available,completionCase||null,completionComplaints,completion.communicationAvailable,communicationRows]);
+   const sig=JSON.stringify([j,finalReview(j),reviewsAvailable,publications.get(j.id)||null,completion.available,completionCase||null,completionComplaints,completion.communicationAvailable,communicationRows]);
    const old=renderedJobCards.get(j.id);
    // Reuse a card only while it is actually mounted in its correct list.
    // A card moved, detached or removed by a prior render is recreated.
@@ -318,7 +325,14 @@ function renderJobs(rows,publicationRows,completion=completionModel){
     }
     if(publications.has(j.id))card.append(reviewReceipt(j,publications.get(j.id)));
     else if(j.status==='confirmed'&&j.bearbeitungsstatus==='completed'&&completion.available&&(!completionCase||(completionCase.acceptance_state==='accepted'&&completionCase.release_at&&!completionCase.open_complaint_id))){
-     if(reviewsAvailable)card.append(reviewForm(j));
+     if(reviewsAvailable){
+      card.append(reviewForm(j));
+      if(finalReview(j)){
+       const skip=el('button','Ohne Bewertung abschließen','secondary nd24-review-skip');skip.type='button';
+       skip.addEventListener('click',()=>{if(accountBusy||!activeUser)return;pendingFinalReview.delete(j.id);void loadJobs(epoch);});
+       card.append(skip);
+      }
+     }
      else card.append(el('p','Notdienst24-Bewertungen konnten nicht geladen werden. Bitte aktualisieren.','muted'));
     }
    }catch{
@@ -341,12 +355,13 @@ function renderJobs(rows,publicationRows,completion=completionModel){
  }
  renderedJobCards=nextCache;
  orderText('pastJobsHeading','Meine Auftragshistorie');
- window.ND24DashboardLayout?.customerCounts(rows.filter(j=>liveCustomerJob(j,completion)).length,past.length);
+ window.ND24DashboardLayout?.customerCounts(rows.filter(j=>finalReview(j)||liveCustomerJob(j,completion)).length,past.length);
 }
 let lastJobs=[],historySignature='',historyPollBusy=false,historyLoadSeq=0,historyReadFailed=false,lastHistoryPollAt=0;
 let renderedJobCards=new Map();
 const emptyCompletion=()=>({available:false,cases:new Map(),complaints:[],communicationAvailable:false,communication:new Map(),sig:'unavailable',offset:0});
 let completionModel=emptyCompletion();
+const pendingFinalReview=new Set();
 const completionRequests=new Map();
 async function readCompletion(){
  try{
@@ -457,7 +472,8 @@ function completionPanel(j,c,complaints,model){
   box.append(el('p','Die Verwaltung begleitet deine Beschwerde. Eine noch nicht autorisierte Übertragung bleibt gesperrt.','nd24-a-warn'));
   if(currentOK){
    const last=current.messages.at(-1);
-   box.append(el('p',!current.forwarded?'Deine Meldung wird durch die Verwaltung geprüft.':!current.acknowledged_at?'An den Partner weitergeleitet – Rückmeldung ausstehend.':'Partner hat geantwortet – die Verwaltung prüft.'));
+   if(!last||Date.parse(current.last_partner_response_at)>Date.parse(last.created_at))
+    box.append(el('p',!current.forwarded?'Deine Meldung wird durch die Verwaltung geprüft.':!current.acknowledged_at?'An den Partner weitergeleitet – Rückmeldung ausstehend.':'Partner hat geantwortet – die Verwaltung prüft.'));
    if(last)box.append(customerMessage(last));
   }else box.append(el('p','Aktuelle Rückmeldung derzeit nicht vollständig verfügbar. Bitte aktualisieren.','muted'));
   if(c.transfer_state==='succeeded')box.append(el('p','Die Zahlung wurde bereits übertragen. Die Verwaltung prüft die weitere Abwicklung.'));
@@ -537,6 +553,8 @@ function completionDecision(j,c,late){
     if(run!==epoch)return;
     if(!result||!['accepted','pending','declined','accepted_with_reservation'].includes(result.acceptance_state))throw Error('COMPLETION_RESULT');
     completionRequests.delete(key);
+    if(decision==='accepted'&&result.acceptance_state==='accepted')pendingFinalReview.add(j.id);
+    else pendingFinalReview.delete(j.id);
     message('accountMsg',decision==='accepted'?'Deine Abnahme wurde gespeichert. Die Bewertung ist freiwillig.':'Deine Meldung wurde gespeichert. Die Verwaltung prüft den Vorgang.','ok');
     await loadJobs(run);
    }catch(error){
@@ -813,7 +831,7 @@ function resetCheckoutRuntime(){
  stripeUI?.reset();checkoutMode=null;
  checkoutData=null;checkoutOwner=null;checkoutBusy=false;checkoutWrite=false;
  checkoutBlocked=false;checkoutFresh=false;checkoutOffset=0;checkoutNote='';checkoutShown='';
- lastJobs=[];historySignature='';historyPollBusy=false;historyReadFailed=false;lastHistoryPollAt=0;historyLoadSeq++;renderedJobCards.clear();completionModel=emptyCompletion();completionRequests.clear();
+ lastJobs=[];historySignature='';historyPollBusy=false;historyReadFailed=false;lastHistoryPollAt=0;historyLoadSeq++;renderedJobCards.clear();completionModel=emptyCompletion();completionRequests.clear();pendingFinalReview.clear();
  $('checkoutFinished').hidden=true;orderText('pastJobsHeading','Meine Auftragshistorie');
  $('contactSettings').open=false;
  $('checkoutConsent').checked=false;

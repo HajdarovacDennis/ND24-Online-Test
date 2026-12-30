@@ -130,3 +130,46 @@
 .nd24-dashboard-page .nd24-personal-actions .nd24-account-signout:focus-visible{outline:2px solid #235fba;outline-offset:2px}
 .nd24-partner-page #businessTab{letter-spacing:-.025em}
 @media(max-width:420px){.nd24-partner-page .nd24-tabs .workspace-tab{font-size:clamp(10px,3vw,13px);padding-inline:3px;letter-spacing:-.025em}.nd24-partner-page #businessTab{font-size:clamp(10px,2.95vw,12px);white-space:nowrap}}
+
+/* Dashboard v3 */
+
+.nd24-request-page {--bg:#f3f5f8;--line:#dfe4eb;--muted:#546174;line-height:1.55}
+.nd24-request-page .nd24-app-bar{max-width:1070px;gap:12px}
+.nd24-request-page header nav.nd24-header-actions>a.nd24-header-btn{border:1px solid #d3dae2;background:#fff;color:#17212b;border-radius:11px;padding:8px 11px;font-size:13px;font-weight:750;min-height:44px}
+.nd24-request-page header nav.nd24-header-actions>a:hover{background:#f3f5f8}
+.nd24-request-page .nd24-test-indicator{white-space:normal}
+.nd24-request-page main.wrap{margin:12px auto 24px;padding:0 15px}
+.nd24-request-page #formPanel{padding:24px;border-radius:16px}
+.nd24-request-page #formPanel>h1{font-size:clamp(25px,4.2vw,32px);letter-spacing:-.03em}
+.nd24-request-page #formPanel>h1+.muted{margin:8px 0 16px;font-size:15px;line-height:1.5}
+.nd24-request-page .account-choice{border-radius:14px;background:#f8fafc;padding:14px}
+.nd24-request-page .account-choice p{font-size:13px}
+.nd24-request-page .account-choice a{border:1px solid #d3dae2;border-radius:11px;color:#17212b;min-height:44px;display:inline-flex;align-items:center;font-size:13px;font-weight:750}
+.nd24-request-page .account-choice a:hover{background:#f3f5f8}
+.nd24-request-page .request-block,.nd24-request-page #requestForm .legal-box{border-radius:14px}
+.nd24-request-page .request-block h2,.nd24-request-page #requestForm .legal-box h2{font-size:19px}
+.nd24-request-page #requestForm .demo{background:#f4f6f9;border:1px solid #dfe4eb;border-radius:12px;color:#475467;font-size:14px;line-height:1.5}
+.nd24-request-page #requestForm button,.nd24-request-page #requestForm input,.nd24-request-page #requestForm textarea{font-family:inherit}
+.nd24-request-page #submitRequest{border-radius:12px}
+.nd24-request-page .trade-tile{background:#f6f8fa;border-radius:12px}
+.nd24-request-page .trade-tile:has(input:checked){background:#fff5f5}
+.nd24-request-page footer{background:transparent}
+@media(max-width:600px){
+ .nd24-request-page .nd24-app-bar{gap:10px;padding:12px 15px}
+ .nd24-request-page .nd24-header-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;gap:8px}
+ .nd24-request-page header nav.nd24-header-actions>a.nd24-header-btn{white-space:normal;padding:8px 6px}
+ .nd24-request-page #formPanel{padding:17px 14px}
+ .nd24-request-page .account-choice{gap:8px}
+}
+
+#account .nd24-new-request #accountRequest{display:block;width:100%;background:#d71920;color:white;border:1px solid #d71920}
+#account .nd24-new-request{margin:0 0 12px}
+#account .nd24-new-request #accountRequestHint{margin:0}
+#dashboardView .nd24-dashboard-layout{align-items:start}
+#dashboardView .nd24-group-count{display:inline-flex;align-items:center;justify-content:center;min-width:23px;min-height:23px;padding:2px 6px;border-radius:20px;background:#fbe7e7;color:#b9151c;font-size:12px;font-weight:800;line-height:1;flex-shrink:0;margin-left:auto}
+#dashboardView .nd24-pending-count{background:#fff2d6;color:#854d0e}
+#dashboardView .nd24-tab-count:not([hidden]){background:#fbe7e7;color:#b9151c}
+#dashboardView .nd24-group-alert:not([hidden])+.nd24-group-count{margin-left:0}
+#dashboardView #nd24OfferArchiveGroup{margin-top:16px}
+#account .nd24-review-skip{width:100%;margin-top:12px;min-height:44px}
+@media(min-width:721px){#dashboardView .nd24-order-layout{grid-template-columns:repeat(2,minmax(0,1fr))}}

@@ -175,6 +175,7 @@ let offerJobError='';
 let offerListReady=false;
 let offerSignature='';
 let sentSignature='';
+let sentOffersCache=null,seenOfferIds=new Set(),revealOfferId=null,seenConfirmedOrders=null;
 
 const offerDrafts=new Map();
 const clockDrafts=new Map();
@@ -208,6 +209,7 @@ function message(text,type=''){
 
  $('notice').className=
  'status'+(type?' '+type:'');
+ window.ND24DashboardLayout?.temporarySuccess?.('notice',type==='success'&&currentUser&&partner?'success':null);
 
 }
 
@@ -332,7 +334,9 @@ function updatePriceSummary(){
 
 const dashboardTabs=['offers','orders','archive','business'];
 function selectWorkspaceTab(name,focus=false){
- workspaceTab=dashboardTabs.includes(name)?name:'orders';
+ const next=dashboardTabs.includes(name)?name:'orders';
+ if(next!==workspaceTab)window.ND24DashboardLayout?.clearSuccess?.('notice');
+ workspaceTab=next;
  for(const key of dashboardTabs){
   const selected=key===workspaceTab;
   $(key+'Tab').setAttribute('aria-selected',String(selected));
@@ -732,6 +736,7 @@ function showView(view){
 
  if(view!=='dashboard'){
 
+  window.ND24DashboardLayout?.clearSuccess?.('notice');
   window.ND24DashboardLayout?.reset('partner');
   selectWorkspaceTab('orders');
 
@@ -2030,6 +2035,8 @@ function resetOffers(){
  offerSignature='';
 
  sentSignature='';
+ sentOffersCache=null;seenOfferIds.clear();revealOfferId=null;
+ for(const id of ['nd24NewOffersGroup','nd24SentOffersGroup','nd24LegacyGroup','nd24OfferArchiveGroup']){const group=$(id);if(group)group.open=id==='nd24NewOffersGroup';}
 
  offerDrafts.clear();
  clockDrafts.clear();arrivalByJob.clear();syncArrivalLabels();
@@ -2039,6 +2046,7 @@ function resetOffers(){
  $('offerJobs').replaceChildren();
 
  $('offerSent').replaceChildren();
+ $('nd24ClosedOffers')?.replaceChildren();
 
 }
 
@@ -2245,6 +2253,7 @@ function paintOfferJobs(){
   const card=document.createElement('article');
 
   card.className='job offer-card';
+  card.dataset.jobId=j.id;
 
   offerHeading(card,j);
 
@@ -2451,6 +2460,9 @@ function paintOfferJobs(){
 
 // EIGENE ABGEGEBENE ANGEBOTE ANZEIGEN
 
+function isClosedSentOffer(o,confirmedIds){
+ return ['rejected','released','expired'].includes(o.status)||(o.status==='selected'&&confirmedIds.has(o.job_id));
+}
 function paintSentOffers(list){
  arrivalByJob.clear();
  for(const o of list){
@@ -2461,25 +2473,16 @@ function paintSentOffers(list){
  // Heutige Angebote und offene Zahlungspruefungen auch vom Vortag.
  // Bei jeder Aktualisierung neu berechnen (auch über Mitternacht).
  const today=archiveDateKey(new Date());
- const dailyOffers=list.filter(o=>archiveDateKey(o.created_at)===today||o.status==='payment_pending');
- const signature=JSON.stringify(dailyOffers);
+ const confirmedIds=new Set(nd24ComplaintJobs.filter(o=>o.status==='confirmed').map(o=>o.id));
+ const dailyOffers=list.filter(o=>archiveDateKey(o.created_at)===today||offerNeedsRefresh(o));
+ const signature=JSON.stringify([dailyOffers,dailyOffers.map(o=>isClosedSentOffer(o,confirmedIds)),revealOfferId]);
 
  if(signature===sentSignature)return;
 
  sentSignature=signature;
 
- if(!dailyOffers.length){
-
-  offerEmpty(
-   'offerSent',
-   'Keine heutigen Angebote oder laufenden Zahlungsprüfungen.'
-  );
-
-  return;
-
- }
-
- const fragment=document.createDocumentFragment();
+ const fragment=document.createDocumentFragment(),closed=document.createDocumentFragment();
+ let openCount=0,closedCount=0;
 
  const labels={
 
@@ -2520,6 +2523,7 @@ function paintSentOffers(list){
   const card=document.createElement('article');
 
   card.className='job offer-card';
+  card.dataset.jobId=o.job_id||o.id;
 
   const badge=document.createElement('span');
 
@@ -2555,12 +2559,18 @@ function paintSentOffers(list){
 
   offerDetails(card,o);
 
-  window.ND24DashboardLayout?.foldCard(card,{scope:'partner',id:'sent:'+(o.id||o.job_id),open:false});
-  fragment.append(card);
+  const archived=isClosedSentOffer(o,confirmedIds);
+  window.ND24DashboardLayout?.foldCard(card,{scope:'partner',id:'sent:'+(o.id||o.job_id),open:!archived&&o.job_id===revealOfferId});
+  if(archived){closed.append(card);closedCount++;}else{fragment.append(card);openCount++;}
+
 
  }
 
- $('offerSent').replaceChildren(fragment);
+ if(openCount)$('offerSent').replaceChildren(fragment);
+ else offerEmpty('offerSent','Keine offenen Angebote oder laufenden Zahlungsprüfungen.');
+ if(closedCount)$('nd24ClosedOffers').replaceChildren(closed);
+ else offerEmpty('nd24ClosedOffers','Keine abgeschlossenen Angebote von heute.');
+ if(revealOfferId&&dailyOffers.some(o=>o.job_id===revealOfferId))revealOfferId=null;
 
 }
 
@@ -2572,9 +2582,12 @@ async function renderOfferArea(matching,own){
   offerListReady=true;
   offerJobError='';
   offerJobsCache=matching.data;
+  if(offerJobsCache.some(j=>!seenOfferIds.has(j.id)))window.ND24DashboardLayout?.openGroup?.('nd24NewOffersGroup');
+  for(const j of offerJobsCache)seenOfferIds.add(j.id);
   paintOfferJobs();
  }
- if(own&&!own.failed)paintSentOffers(own.data);
+ if(own&&!own.failed)sentOffersCache=own.data;
+ if(sentOffersCache)paintSentOffers(sentOffersCache);
 }
 
 // ANGEBOT VERBINDLICH ÜBERMITTELN
@@ -2673,6 +2686,9 @@ async function submitOffer(job,raw,snapshot){
   offerJobsCache=offerJobsCache.filter(
    j=>j.id!==job.id
   );
+  revealOfferId=job.id;
+  window.ND24DashboardLayout?.openGroup?.('nd24SentOffersGroup');
+  if(!offerJobsCache.length&&$('nd24NewOffersGroup'))$('nd24NewOffersGroup').open=false;
 
   message(
    'Angebot übermittelt. Du wartest jetzt auf die Kundenentscheidung.',
@@ -3012,7 +3028,8 @@ async function saveProfile(){
 // AUFTRAGSVERWALTUNG
 
 function clearAssignedJobs(){
- nd24ComplaintJobs=[];
+ nd24ComplaintJobs=[];seenConfirmedOrders=null;
+ for(const id of ['nd24RunningGroup','nd24ComplaintGroup']){const g=$(id);if(g)g.open=true;}
  nd24ComplaintUI?.reset();
  arrivalLabels.clear();
 
@@ -3144,6 +3161,7 @@ function buildAssignedCard(order,defaultOpen=false){
  const card=document.createElement('article');
 
  card.className='job';
+ card.dataset.jobId=order.id;
 
  const confirmed=order.status==='confirmed';
 
@@ -3408,6 +3426,14 @@ async function renderAssignedJobs(response){
 
   if(error)throw error;
   nd24ComplaintJobs=Array.isArray(data)?data:[];
+  const confirmed=nd24ComplaintJobs.filter(o=>o.status==='confirmed');
+  const arrivals=seenConfirmedOrders&&confirmed.filter(o=>!seenConfirmedOrders.has(o.id)&&!isFinishedOrder(o));
+  if(!seenConfirmedOrders)seenConfirmedOrders=new Set();
+  for(const o of confirmed)seenConfirmedOrders.add(o.id);
+  if(arrivals?.length){
+   window.ND24DashboardLayout?.openGroup?.('nd24RunningGroup');
+   if($('notice')?.hidden)message(arrivals.length===1?'Neuer Auftrag vom Kunden bestätigt.':arrivals.length+' neue Aufträge vom Kunden bestätigt.','success');
+  }
   void nd24ComplaintUI?.refresh();
 
   const cards=document.createDocumentFragment();
@@ -3666,6 +3692,7 @@ async function renderJobs(response){
    const el=document.createElement('article');
 
    el.className='job';
+   el.dataset.jobId=job.id;
 
    const heading=document.createElement('h3');
 

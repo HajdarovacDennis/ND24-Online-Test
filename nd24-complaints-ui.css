@@ -22,3 +22,14 @@
 #nd24ComplaintPanel .nd24-c-entry{display:grid;gap:5px;border-top:1px solid #d5dae2;padding-top:10px;overflow-wrap:anywhere}
 #nd24ComplaintPanel .nd24-c-entry-title{font-weight:650;color:#243142}
 #nd24ComplaintPanel .nd24-c-ok{background:#e8f5ee;color:#137547;border-radius:8px;padding:10px 12px;font-weight:600}
+
+#nd24ComplaintPanel .nd24-c-job-group{display:grid;gap:12px;padding:12px;border:1px solid #d5dae2;background:#f8fafc;border-radius:12px;min-width:0}
+#nd24ComplaintPanel .nd24-c-primary{background:#d71920;color:#fff;border-color:#d71920;width:100%}
+#nd24ComplaintPanel .nd24-c-check{display:flex;align-items:flex-start;gap:10px;font-weight:600;line-height:1.45}
+#nd24ComplaintPanel .nd24-c-check input{width:20px;min-width:20px;height:20px;accent-color:#1d6eae}
+.nd24-a-message{padding:10px 12px;margin:10px 0;border:1px solid #d5e0e8;background:#fff;border-radius:10px;overflow-wrap:anywhere}
+.nd24-a-message-title{font-weight:650;color:#163047}
+.nd24-a-history,.nd24-a-history-item{padding:10px;border:1px solid #d5e0e8;border-radius:9px;background:#fff;overflow-wrap:anywhere}
+.nd24-a-history summary,.nd24-a-history-item summary{min-height:28px;line-height:1.5}
+
+#nd24ComplaintPanel details.nd24-c-history:not([open])>:not(summary){display:none}#nd24ComplaintPanel details.nd24-c-history summary{cursor:pointer;font-weight:650;color:#174e77}

@@ -30,7 +30,9 @@ function renderCheckoutIntro(){
 const $=id=>document.getElementById(id);
 const nd24ComplaintUI=window.ND24Complaints?.customer({api:SUPABASE_URL,
  session:()=>activeUser?activeUser+':'+epoch:null,rpc:(n,a)=>rpc(n,a),
- communication:()=>({available:completionModel.communicationAvailable,rows:completionModel.communication})});
+ communication:()=>({available:completionModel.communicationAvailable,rows:completionModel.communication}),
+ completionOwner:(id,cid)=>completionModel.available&&completionModel.cases.has(id)&&(!cid||completionModel.complaints.some(x=>x.job_id===id&&x.id===cid)),
+ completionKey:()=>completionModel.sig});
 
 let client,currentEmail='',activeUser=null,profile=null,requestBusy=false,accountBusy=false,epoch=0,resendAt=0,tick=null,claimAllowed=false,claimCheck=0;
 let checkoutMode=null;
@@ -382,7 +384,7 @@ function readCommunicationRows(rows){
  for(const c of rows){
   if(!c||!uuid.test(c.id||'')||!uuid.test(c.job_id||'')||result.has(c.id)||!['open','resolved'].includes(c.status)||
      (c.acknowledged_at!==null&&!validStamp(c.acknowledged_at))||(c.last_partner_response_at!==null&&!validStamp(c.last_partner_response_at))||
-     typeof c.final_feedback_published!=='boolean'||!Array.isArray(c.messages)||
+     typeof c.forwarded!=='boolean'||typeof c.final_feedback_published!=='boolean'||!Array.isArray(c.messages)||
      (c.acknowledged_at===null)!==(c.last_partner_response_at===null)||
      (c.acknowledged_at!==null&&Date.parse(c.last_partner_response_at)<Date.parse(c.acknowledged_at))||
      c.messages.some((m,i)=>!m||!uuid.test(m.id||'')||!uuid.test(m.response_id||'')||m.message_no!==i+1||
@@ -393,78 +395,94 @@ function readCommunicationRows(rows){
   // Nur die fuer den Kunden vorgesehenen Felder uebernehmen; keine
   // Originalstellungnahme oder internen Adminnotizen an die UI weitergeben.
   result.set(c.id,{id:c.id,job_id:c.job_id,status:c.status,acknowledged_at:c.acknowledged_at,
-   last_partner_response_at:c.last_partner_response_at,final_feedback_published:c.final_feedback_published,
+   last_partner_response_at:c.last_partner_response_at,forwarded:c.forwarded,final_feedback_published:c.final_feedback_published,
    messages:c.messages.map(m=>({id:m.id,response_id:m.response_id,message_no:m.message_no,kind:m.kind,message:m.message,created_at:m.created_at}))});
  }
  return result;
 }
+function customerMessage(m){
+ const item=el('div',null,'nd24-a-message');
+ item.append(el('p',m.kind==='resolution'?'Klärungsergebnis':'Zwischenstand','nd24-a-message-title'),
+  el('p','Partner hat zurückgemeldet:','nd24-a-message-title'),el('p',m.message),
+  el('p','Durch Notdienst24 zur Kundenansicht freigegeben · '+date(m.created_at),'muted'));
+ return item;
+}
 function appendCustomerMessages(box,entry){
  if(entry.status==='open'){
-  box.append(el('p',entry.acknowledged_at
-   ?'Der Partnerbetrieb hat deine Beschwerde bestätigt. Die Verwaltung prüft die Rückmeldung.'
-   :'Die Rückmeldung des Partnerbetriebs steht noch aus.',entry.acknowledged_at?'nd24-a-ok':'muted'));
+  const status=!entry.forwarded?'Die Verwaltung prüft deine Beschwerde und leitet sie an den Partnerbetrieb weiter.':
+   !entry.acknowledged_at?'Die Verwaltung hat deine Beschwerde weitergeleitet. Die Rückmeldung des Partners steht noch aus.':
+   'Der Partnerbetrieb hat geantwortet. Die Verwaltung prüft die Rückmeldung.';
+  box.append(el('p',status,'muted'));
  }
- for(const m of entry.messages){
-  const item=el('div',null,'nd24-a-panel');
-  item.append(el('h3',m.kind==='resolution'?'Klärungsergebnis der Verwaltung':'Zwischenstand der Verwaltung'),
-   el('p',date(m.created_at),'muted'),el('p',m.message));
-  box.append(item);
- }
+ for(const m of entry.messages)box.append(customerMessage(m));
 }
-function complaintCommunicationPanel(complaint,model){
- const group=el('section',null,'nd24-a-panel');
- group.append(el('h3','Beschwerde vom '+date(complaint.opened_at)));
+function complaintCommunicationPanel(complaint,model,no){
+ const group=el('details',null,'nd24-a-history-item');
+ group.append(el('summary','Beschwerde '+no+' · '+(complaint.status==='resolved'?'Bearbeitung beendet':'In Bearbeitung')+' · '+date(complaint.opened_at)));
  if(complaint.customer_note)group.append(el('p','Deine Meldung: '+complaint.customer_note));
- if(!model.communicationAvailable){
-  group.append(el('p','Rückmeldung derzeit nicht verfügbar. Bitte aktualisieren.','muted'));
- }else{
+ if(!model.communicationAvailable)group.append(el('p','Rückmeldung derzeit nicht verfügbar. Bitte aktualisieren.','muted'));
+ else{
   const c=model.communication.get(complaint.id);
-  if(c&&c.job_id===complaint.job_id&&c.status===complaint.status){
-   appendCustomerMessages(group,c);
-  }else if(complaint.status==='open'){
-   group.append(el('p','Kommunikationsstatus derzeit nicht vollständig verfügbar. Bitte aktualisieren.','muted'));
-  }
+  if(c&&c.job_id===complaint.job_id&&c.status===complaint.status)appendCustomerMessages(group,c);
+  else group.append(el('p','Kommunikationsstatus derzeit nicht vollständig verfügbar. Bitte aktualisieren.','muted'));
  }
  if(complaint.status==='resolved'){
-  group.append(el('p','Beschwerde geklärt am '+date(complaint.resolved_at),'nd24-a-ok'));
-  if(!complaint.reviewed)group.append(completionComplaintReview(complaint));
-  else group.append(el('p','Dein Feedback zur Beschwerdebearbeitung wurde gespeichert.','muted'));
+  group.append(el('p','Bearbeitung beendet am '+date(complaint.resolved_at),'nd24-a-ok'));
+  if(!complaint.reviewed){
+   const review=el('details',null,'nd24-a-history-item');
+   review.append(el('summary','Beschwerdemanagement bewerten (freiwillig)'),completionComplaintReview(complaint));group.append(review);
+  }else group.append(el('p','Dein Feedback zur Beschwerdebearbeitung wurde gespeichert.','muted'));
  }
  return group;
 }
 function completionPanel(j,c,complaints,model){
- const box=el('section',null,'nd24-a-panel'),title=el('h3','Fertigmeldung und Abnahme');
- box.append(title,el('p','Der Partnerbetrieb hat deinen Auftrag als fertiggestellt gemeldet. Bitte prüfe die vereinbarte Leistung.'));
+ const box=el('section',null,'nd24-a-panel');
+ box.append(el('h3',c.open_complaint_id?'Beschwerde in Bearbeitung':c.release_at?'Abnahme und Zahlung':'Deine Abnahme ist erforderlich'));
  if(!model.available)return box;
- const anyComplaint=complaints.length>0||Array.from(model.communication.values()).some(x=>x.job_id===j.id);
+ const sorted=[...complaints].sort((a,b)=>Date.parse(a.opened_at)-Date.parse(b.opened_at)||a.id.localeCompare(b.id));
+ const target=c.open_complaint_id?sorted.find(x=>x.id===c.open_complaint_id):sorted.at(-1);
+ const current=target&&model.communicationAvailable?model.communication.get(target.id):null;
+ const currentOK=!!(current&&current.job_id===j.id&&current.status===target.status);
+ const anyComplaint=sorted.length>0||Array.from(model.communication.values()).some(x=>x.job_id===j.id);
  if(!c.release_at&&!c.open_complaint_id&&model.communicationAvailable&&!anyComplaint){
+  box.append(el('p','Der Partnerbetrieb hat deinen Auftrag als fertiggestellt gemeldet. Bitte prüfe die vereinbarte Leistung.'));
   const clock=el('p','','nd24-a-clock');clock.dataset.nd24CompletionDeadline=String(Date.parse(c.review_after));
   box.append(clock,el('p','Die 6-Stunden-Schutzfrist wird getestet. Der Ablauf führt derzeit nicht automatisch zur Abnahme oder Zahlungsfreigabe.','muted'));
  }
  if(c.open_complaint_id){
-  box.append(el('p','Beschwerde aufgenommen. Die Verwaltung klärt die Situation. Eine noch nicht autorisierte Übertragung wird gesperrt.','nd24-a-warn'));
+  box.append(el('p','Die Verwaltung begleitet deine Beschwerde. Eine noch nicht autorisierte Übertragung bleibt gesperrt.','nd24-a-warn'));
+  if(currentOK){
+   const last=current.messages.at(-1);
+   box.append(el('p',!current.forwarded?'Deine Meldung wird durch die Verwaltung geprüft.':!current.acknowledged_at?'An den Partner weitergeleitet – Rückmeldung ausstehend.':'Partner hat geantwortet – die Verwaltung prüft.'));
+   if(last)box.append(customerMessage(last));
+  }else box.append(el('p','Aktuelle Rückmeldung derzeit nicht vollständig verfügbar. Bitte aktualisieren.','muted'));
   if(c.transfer_state==='succeeded')box.append(el('p','Die Zahlung wurde bereits übertragen. Die Verwaltung prüft die weitere Abwicklung.'));
  }else if(c.release_at){
   box.append(el('p','Abnahme und interne Zahlungsfreigabe gespeichert.','nd24-a-ok'));
   const states={queued:'Übertragung vorgemerkt',submitting:'Übertragung wird geprüft',succeeded:'Partnerbetrag an das Stripe-Konto übertragen',review:'Übertragung wird manuell geprüft',retryable_failed:'Übertragung wird erneut geprüft'};
   box.append(el('p',states[c.transfer_state]||'Zahlungsfreigabe gespeichert; Transferstatus noch nicht bestätigt.'));
- }else if(complaints.length){
-  box.append(el('p','Nach der Beschwerdeklärung ist deine erneute Entscheidung zur Abnahme erforderlich. Die Schutzfrist startet nicht erneut.','nd24-a-warn'));
+ }else if(sorted.length){
+  box.append(el('p','Die Beschwerdebearbeitung ist abgeschlossen. Bitte entscheide erneut über die Abnahme. Die Schutzfrist startet nicht erneut.','nd24-a-warn'));
+  if(currentOK&&current.messages.length)box.append(customerMessage(current.messages.at(-1)));
+ }else if(!anyComplaint){
+  if(!model.communicationAvailable)box.append(el('p','Bitte aktualisiere den Kommunikationsstatus.','muted'));
  }
- // Verlauf vor der erneuten Abnahme anzeigen, damit der Kunde die
- // freigegebene Klaerung sehen kann, bevor er erneut entscheidet.
- for(const complaint of complaints)box.append(complaintCommunicationPanel(complaint,model));
+ // Entscheidung zuerst, freiwillige Bewertungen und Historie erst darunter.
  if(!c.open_complaint_id){
   if(c.release_at){
    const later=el('details');later.append(el('summary','Nachträglich ein Problem melden'),completionDecision(j,c,true));box.append(later);
   }else{
-   // Die Kommunikation ist ein eigener Lesevorgang. Bei einem Fehler
-   // nach einer Beschwerde wird keine neue Abnahme-Maske angeboten.
-   const coherent=complaints.every(x=>x.status==='resolved'&&model.communication.get(x.id)?.status==='resolved');
-   if(complaints.length&&(!model.communicationAvailable||!coherent))
+   const coherent=sorted.every(x=>x.status==='resolved'&&model.communication.get(x.id)?.status==='resolved');
+   if(sorted.length&&(!model.communicationAvailable||!coherent))
     box.append(el('p','Bitte aktualisiere die geprüfte Rückmeldung, bevor du erneut über die Abnahme entscheidest.','nd24-a-warn'));
    else box.append(completionDecision(j,c,false));
   }
+ }
+ if(sorted.length){
+  const history=el('details',null,'nd24-a-history');
+  history.append(el('summary','Beschwerdeverlauf und freiwillige Bewertungen ('+sorted.length+')'));
+  sorted.forEach((complaint,i)=>history.append(complaintCommunicationPanel(complaint,model,i+1)));
+  box.append(history);
  }
  return box;
 }
@@ -486,7 +504,7 @@ function completionDecision(j,c,late){
  extra.append(el('p','Separat vereinbarte Zusatzleistungen verändern den hier hinterlegten Zahlungsbetrag nicht.','muted'));
  const noteLabel=el('label','Bitte beschreibe den Mangel oder das Problem. Keine sensiblen Daten.','nd24-a-note'),note=el('textarea');
  note.maxLength=1000;note.rows=4;noteLabel.append(note);
- const amount=el('p','Partnerbetrag: '+orderMoney.format(Number(c.partner_gross_cent)/100),'nd24-a-amount');
+ const amount=el('p','Bereits bezahlt · Freizugebender Partnerbetrag: '+orderMoney.format(Number(c.partner_gross_cent)/100),'nd24-a-amount');
  const btn=el('button',late?'Problem melden':'Abnahme erklären','full');btn.type='submit';
  const feedback=el('p','','review-error');feedback.setAttribute('role','status');
  function selected(){return choices.find(x=>x.checked)?.value||''}

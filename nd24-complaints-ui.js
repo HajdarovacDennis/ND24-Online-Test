@@ -29,7 +29,7 @@ if (!window.ND24_LOCAL_CONFIG?.ready) throw new Error('Online-Test-Konfiguration
  const responseList=v=>inOrder(v,validResponse,'response_no');
  const messageList=v=>inOrder(v,validMessage,'message_no');
  function validAdminCommunication(d,id){
-  return d&&d.id===id&&['open','resolved'].includes(d.status)&&responseList(d.responses)&&messageList(d.messages)&&typeof d.final_feedback_published==='boolean'&&d.messages.every(m=>d.responses.some(r=>r.id===m.response_id))&&
+  return d&&d.id===id&&['open','resolved'].includes(d.status)&&responseList(d.responses)&&messageList(d.messages)&&typeof d.forwarded==='boolean'&&typeof d.final_feedback_published==='boolean'&&d.messages.every(m=>d.responses.some(r=>r.id===m.response_id))&&
    d.final_feedback_published===!!(d.responses.length&&d.messages.length&&d.messages.at(-1).kind==='resolution'&&d.messages.at(-1).response_id===d.responses.at(-1).id);
  }
  function choose(label,entries,value){
@@ -43,7 +43,7 @@ if (!window.ND24_LOCAL_CONFIG?.ready) throw new Error('Online-Test-Konfiguration
  }
  function responseHistory(target,rows){
   if(!rows.length)return;
-  const list=node('div',undefined,'nd24-c-history');heading(list,'Partnerstellungnahmen ('+rows.length+')');
+  const list=node('details',undefined,'nd24-c-history');list.append(node('summary','Partnerstellungnahmen ('+rows.length+')'));
   for(const r of rows){
    const item=node('div',undefined,'nd24-c-entry');
    msg(item,kindLabels[r.kind]+' · '+stamp(r.created_at),'nd24-c-entry-title');
@@ -55,7 +55,7 @@ if (!window.ND24_LOCAL_CONFIG?.ready) throw new Error('Online-Test-Konfiguration
  }
  function messageHistory(target,rows){
   if(!rows.length)return;
-  const list=node('div',undefined,'nd24-c-history');heading(list,'Für den Kunden freigegebene Mitteilungen ('+rows.length+')');
+  const list=node('details',undefined,'nd24-c-history');list.append(node('summary','Für den Kunden freigegebene Mitteilungen ('+rows.length+')'));
   for(const m of rows){
    const item=node('div',undefined,'nd24-c-entry');
    msg(item,messageLabels[m.kind]+' · '+stamp(m.created_at),'nd24-c-entry-title');msg(item,m.message);
@@ -78,6 +78,8 @@ if (!window.ND24_LOCAL_CONFIG?.ready) throw new Error('Online-Test-Konfiguration
    case 'ND24_COMPLAINT_TOO_EARLY':return 'Die vereinbarte Ankunftszeit plus 60 Minuten ist noch nicht überschritten.';
    case 'ND24_COMPLAINT_FINAL_FEEDBACK_REQUIRED':return 'Bitte zuerst das Klärungsergebnis zur neuesten Partnerstellungnahme für den Kunden freigeben.';
    case 'ND24_COMPLAINT_LATEST_RESPONSE_REQUIRED':return 'Es gibt eine neuere Partnerstellungnahme. Bitte aktualisieren und erneut prüfen.';
+   case 'ND24_COMPLAINT_ATOMIC_FINAL_REQUIRED':return 'Bitte den neuen gemeinsamen Abschluss verwenden.';
+   case 'ND24_COMPLAINT_NOT_FORWARDED':return 'Die Verwaltung muss die Beschwerde zuerst weiterleiten.';
    case 'ND24_COMPLAINT_NOT_OPEN':return 'Die Beschwerde ist nicht mehr offen. Bitte aktualisieren.';
    case 'ND24_PARTNER_RESPONSE_INVALID':return 'Bitte Stellungnahme und gegebenenfalls den geplanten Termin prüfen.';
    default:return 'Vorgang konnte nicht bestätigt werden. Bitte aktualisieren und den Status prüfen. Bei erneutem Versuch mit unverändertem Inhalt wird dieselbe Vorgangs-ID verwendet.';
@@ -165,7 +167,7 @@ if (!window.ND24_LOCAL_CONFIG?.ready) throw new Error('Online-Test-Konfiguration
    return {jobs,contexts,cases:cases.filter(x=>x?.status==='open'&&safeId(x.job_id)),all:rows.slice()};
   },paint:(root,{jobs,contexts,cases,all},ctl)=>{
    root.replaceChildren();const active=new Map(jobs.map((j,i)=>[j.id,{j,ctx:contexts[i]}]));
-   for(const report of cases)if(!active.has(report.job_id)){
+   for(const report of cases)if(!active.has(report.job_id)&&!o.completionOwner?.(report.job_id,report.id)){
     const j=all.find(x=>x.id===report.job_id);
     active.set(report.job_id,{j:j||{id:report.job_id},ctx:{reason:'COMPLAINT_OPEN',open_complaint_id:report.id}});
    }
@@ -209,7 +211,7 @@ if (!window.ND24_LOCAL_CONFIG?.ready) throw new Error('Online-Test-Konfiguration
   if(!c)return null;
   function update(data){
    if(!c.align())return;
-   const next=Array.isArray(data)?data:[],s=JSON.stringify(next.map(j=>[j.id,j.status,j.bearbeitungsstatus,j.partner_name]));
+   const next=Array.isArray(data)?data:[],s=JSON.stringify([next.map(j=>[j.id,j.status,j.bearbeitungsstatus,j.partner_name]),o.completionKey?.()||null]);
    rows=next;
    if(s!==sig){sig=s;void c.refresh(true)}else void c.refresh();
   }
@@ -306,8 +308,11 @@ if (!window.ND24_LOCAL_CONFIG?.ready) throw new Error('Online-Test-Konfiguration
     select.value=filter;select.addEventListener('change',()=>{filter=select.value;void ctl.refresh(true)});
     top.append(select,action('Aktualisieren',()=>ctl.refresh(true)));root.append(top);
     if(!rows.length){msg(root,filter==='open'?'Keine offenen Beschwerden.':'Keine geklärten Beschwerden.');return}
+    const jobGroups=new Map();
     for(const x of rows.filter(x=>safeId(x.id)&&safeId(x.job_id))){
-     const a=card(root,x.partner_name||'Partnerbetrieb');
+     let group=jobGroups.get(x.job_id);
+     if(!group){group=node('section',undefined,'nd24-c-job-group');heading(group,(o.job?.(x.job_id)?.beschreibung||'Auftrag')+' · '+(x.partner_name||'Partnerbetrieb'));msg(group,'Auftrags-ID: '+x.job_id);root.append(group);jobGroups.set(x.job_id,group);}
+     const a=card(group,'Beschwerde · '+stamp(x.opened_at));
      const j=o.job?.(x.job_id);
      if(j?.beschreibung)msg(a,j.beschreibung);
      msg(a,'Auftrags-ID: '+x.job_id);
@@ -325,12 +330,63 @@ if (!window.ND24_LOCAL_CONFIG?.ready) throw new Error('Online-Test-Konfiguration
      if(!commOK)msg(a,'Stellungnahmen und Kundenmitteilungen konnten nicht sicher geladen werden. Bitte aktualisieren.','nd24-c-error');
      else{
       if(responses.length){msg(a,'Partner hat die Beschwerde am '+stamp(responses[0].created_at)+' bestätigt.','nd24-c-ok');responseHistory(a,responses);}
-      else if(x.status==='open')msg(a,'Rückmeldung des Partners ausstehend.','nd24-c-warn');
+      else if(x.status==='open')msg(a,comm.forwarded?'Rückmeldung des Partners ausstehend.':'Neue Beschwerde – Weiterleitung erforderlich.','nd24-c-warn');
       messageHistory(a,messages);
      }
      if(x.status==='resolved'){msg(a,'Geklärt am '+stamp(x.resolved_at),'nd24-c-ok');if(x.resolution_note){msg(a,'Interne Dokumentation','nd24-c-entry-title');msg(a,x.resolution_note);}continue}
      if(d.stripe_transfer_state!=='succeeded')msg(a,'Noch nicht autorisierte Übertragungen werden bei offener Beschwerde gesperrt.','nd24-c-warn');
 
+     if(performance){
+      const status=node('p','','nd24-c-error');status.setAttribute('role','status');
+      if(!commOK){msg(a,'Kein Abschluss ohne verifizierten Kommunikationsstatus.','nd24-c-warn');continue}
+      if(!comm.forwarded){
+       const b=action('Beschwerde an Partner weiterleiten',async()=>{
+        if(!ctl.valid()||b.disabled||!confirm('Die ursprüngliche Kundenmeldung an den zuständigen Partner weiterleiten? Die Zahlungsfreigabe bleibt gesperrt.'))return;
+        const payload={p_complaint_id:x.id};const req=requestFor(requests,payload);
+        const result=await ctl.write(()=>o.rpc('nd24_admin_forward_complaint_v2',{...payload,p_request_id:req.id}),b,status);
+        if(!ctl.valid())return;
+        if(result?.id===x.id&&result.forwarded===true){requests.delete(req.key);b.disabled=true;void ctl.refresh(true)}
+        else if(result){status.textContent='Antwort unklar. Bitte aktualisieren.';void ctl.refresh(true)}
+       });b.dataset.write='1';a.append(b,status);continue;
+      }
+      if(!responses.length){msg(a,'Abschluss gesperrt: Partnerstellungnahme steht aus.','nd24-c-warn');continue}
+      const latest=responses.at(-1),oldDraft=publishingDrafts.get(x.id);
+      const draft=oldDraft&&oldDraft.responseId===latest.id?oldDraft:{responseId:latest.id,note:latest.statement};
+      publishingDrafts.set(x.id,draft);
+      const pub=node('div',undefined,'nd24-c-history');heading(pub,'Geprüfte Rückmeldung für den Kunden');
+      if(oldDraft&&oldDraft.responseId!==latest.id)msg(pub,'Neuere Stellungnahme eingegangen. Bitte neu prüfen.','nd24-c-warn');
+      msg(pub,'Originalstellungnahme · '+stamp(latest.created_at),'nd24-c-entry-title');msg(pub,latest.statement);
+      if(latest.followup_on)msg(pub,'Geplanter Termin: '+dayLabel(latest.followup_on));
+      const note=inputNote('Partner hat zurückgemeldet: (für Kunden sichtbar, keine unbestätigten Angaben ergänzen)',draft.note);
+      const internal=inputNote('Interne Dokumentation der Klärung (nur Verwaltung)',drafts.get(x.id)||'');internal.input.rows=3;
+      note.input.addEventListener('input',()=>{draft.note=note.input.value;verified.checked=false});
+      internal.input.addEventListener('input',()=>drafts.set(x.id,internal.input.value));
+      const checkLabel=node('label',undefined,'nd24-c-check'),verified=node('input');verified.type='checkbox';
+      checkLabel.append(verified,node('span','Ich bestätige, dass die Kundenmitteilung inhaltlich der Partnerstellungnahme entspricht. Die handwerkliche Leistung wird dadurch nicht bestätigt.'));
+      const update=action('Zwischenstand an Kunden senden',async()=>submit(false,update));
+      const finish=action('Klärung abschließen und Kundenentscheidung anfordern',async()=>submit(true,finish),'nd24-c-btn nd24-c-primary');
+      async function submit(final,button){
+       if(!ctl.valid()||button.disabled)return;
+       const val=cleanText(note.input.value),inner=cleanText(internal.input.value);
+       if(!verified.checked||!textValue(val)||/[\x00-\x1f\x7f]/.test(val)||(final&&(!textValue(inner)||/[\x00-\x1f\x7f]/.test(inner)))){
+        status.textContent='Bitte Rückmeldung prüfen und bestätigen'+(final?' sowie die Klärung intern dokumentieren.':'.');return;
+       }
+       if(!confirm(final?'Klärung abschließen und Kundenentscheidung anfordern? Die interne Zahlungsfreigabe bleibt gesperrt.':'Geprüften Zwischenstand senden? Die Beschwerde bleibt offen.'))return;
+       const payload={p_complaint_id:x.id,p_response_id:latest.id,p_message:val,...(final?{p_note:inner,p_verified:true}:{p_kind:'update'})};
+       const req=requestFor(requests,payload);
+       note.input.disabled=true;internal.input.disabled=true;verified.disabled=true;
+       let result;
+       try{result=await ctl.write(()=>o.rpc(final?'nd24_admin_finalize_complaint_v2':'nd24_admin_publish_complaint_message_v1',{...payload,p_request_id:req.id}),button,status);}
+       finally{note.input.disabled=false;internal.input.disabled=false;verified.disabled=false;}
+       if(!ctl.valid())return;
+       if(final?(result?.id===x.id&&result.status==='resolved'&&safeId(result.message_id)):acceptedWrite(result,'message_no')){
+        requests.delete(req.key);publishingDrafts.delete(x.id);if(final)drafts.delete(x.id);button.disabled=true;void ctl.refresh(true);
+       }else if(result){status.textContent='Antwort unklar. Bitte aktualisieren.';void ctl.refresh(true);}
+      }
+      update.dataset.write='1';finish.dataset.write='1';
+      pub.append(note.field,checkLabel,update,internal.field,finish,status);a.append(pub);
+      continue;
+     }
      if(commOK&&responses.length){
       const latest=responses.at(-1);
       const oldDraft=publishingDrafts.get(x.id);

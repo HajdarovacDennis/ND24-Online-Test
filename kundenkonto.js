@@ -29,7 +29,8 @@ function renderCheckoutIntro(){
 }
 const $=id=>document.getElementById(id);
 const nd24ComplaintUI=window.ND24Complaints?.customer({api:SUPABASE_URL,
- session:()=>activeUser?activeUser+':'+epoch:null,rpc:(n,a)=>rpc(n,a)});
+ session:()=>activeUser?activeUser+':'+epoch:null,rpc:(n,a)=>rpc(n,a),
+ communication:()=>({available:completionModel.communicationAvailable,rows:completionModel.communication})});
 
 let client,currentEmail='',activeUser=null,profile=null,requestBusy=false,accountBusy=false,epoch=0,resendAt=0,tick=null,claimAllowed=false,claimCheck=0;
 let checkoutMode=null;
@@ -279,7 +280,8 @@ function renderJobs(rows,publicationRows,completion=completionModel){
   for(const j of list){
    const completionCase=completion.cases.get(j.id);
    const completionComplaints=completion.complaints.filter(c=>c.job_id===j.id);
-   const sig=JSON.stringify([j,reviewsAvailable,publications.get(j.id)||null,completion.available,completionCase||null,completionComplaints]);
+   const communicationRows=Array.from(completion.communication.values()).filter(c=>c.job_id===j.id);
+   const sig=JSON.stringify([j,reviewsAvailable,publications.get(j.id)||null,completion.available,completionCase||null,completionComplaints,completion.communicationAvailable,communicationRows]);
    const old=renderedJobCards.get(j.id);
    // Reuse a card only while it is actually mounted in its correct list.
    // A card moved, detached or removed by a prior render is recreated.
@@ -302,6 +304,14 @@ function renderJobs(rows,publicationRows,completion=completionModel){
     if(completionCase)card.append(completionPanel(j,completionCase,completionComplaints,completion));
     else if(!completion.available&&j.status==='confirmed'&&j.bearbeitungsstatus==='completed')
       card.append(el('p','Abnahme- und Zahlungsfreigabestatus derzeit nicht verfügbar. Bitte aktualisieren.','muted'));
+    // Historische Ankunftsbeschwerden ausserhalb der Abnahmefaelle.
+    // Offene Ankunftsmeldungen erscheinen weiterhin im Beschwerdebereich.
+    for(const entry of communicationRows.filter(x=>x.status==='resolved'&&x.messages.length&&
+         !completionComplaints.some(c=>c.id===x.id))){
+      const panel=el('section',null,'nd24-a-panel');
+      panel.append(el('h3','Rückmeldungen zu einer geklärten Beschwerde'));appendCustomerMessages(panel,entry);
+      card.append(panel);
+    }
     if(publications.has(j.id))card.append(reviewReceipt(j,publications.get(j.id)));
     else if(j.status==='confirmed'&&j.bearbeitungsstatus==='completed'&&completion.available&&(!completionCase||(completionCase.acceptance_state==='accepted'&&completionCase.release_at&&!completionCase.open_complaint_id))){
      if(reviewsAvailable)card.append(reviewForm(j));
@@ -329,13 +339,14 @@ function renderJobs(rows,publicationRows,completion=completionModel){
 }
 let lastJobs=[],historySignature='',historyPollBusy=false,historyLoadSeq=0,historyReadFailed=false;
 let renderedJobCards=new Map();
-const emptyCompletion=()=>({available:false,cases:new Map(),complaints:[],sig:'unavailable',offset:0});
+const emptyCompletion=()=>({available:false,cases:new Map(),complaints:[],communicationAvailable:false,communication:new Map(),sig:'unavailable',offset:0});
 let completionModel=emptyCompletion();
 const completionRequests=new Map();
 async function readCompletion(){
  try{
-  const [detail,complaints]=await Promise.all([
-   rpc('nd24_get_my_completion_cases_v1'),rpc('nd24_get_my_completion_complaints_v1')
+  const [detail,complaints,communicationRaw]=await Promise.all([
+   rpc('nd24_get_my_completion_cases_v1'),rpc('nd24_get_my_completion_complaints_v1'),
+   rpc('nd24_get_my_complaint_communication_v1').catch(()=>null)
   ]);
   if(!detail||!Array.isArray(detail.cases)||!Array.isArray(complaints)||
    detail.timeout_release_enabled!==false||!Number.isFinite(Date.parse(detail.server_now)))throw Error('COMPLETION_DATA');
@@ -350,8 +361,10 @@ async function readCompletion(){
   }
   if(complaints.some(c=>!c||!uuid.test(c.id||'')||!uuid.test(c.job_id||'')||!ids.has(c.job_id)||
      !['open','resolved'].includes(c.status)||typeof c.reviewed!=='boolean'))throw Error('COMPLETION_COMPLAINT');
+  const communication=readCommunicationRows(communicationRaw);
   return {available:true,cases:new Map(detail.cases.map(c=>[c.job_id,c])),complaints,
-    sig:JSON.stringify([detail.cases,complaints]),offset:Date.parse(detail.server_now)-Date.now()};
+    communicationAvailable:communication!==null,communication:communication||new Map(),
+    sig:JSON.stringify([detail.cases,complaints,communication===null?null:Array.from(communication.values())]),offset:Date.parse(detail.server_now)-Date.now()};
  }catch{return emptyCompletion();}
 }
 function updateCompletionClocks(){
@@ -363,11 +376,68 @@ function updateCompletionClocks(){
     'Schutzfrist abgelaufen – automatische Freigabe bleibt im Test deaktiviert.';
  }
 }
+function readCommunicationRows(rows){
+ if(!Array.isArray(rows))return null;
+ const result=new Map(),validStamp=v=>typeof v==='string'&&Number.isFinite(Date.parse(v));
+ for(const c of rows){
+  if(!c||!uuid.test(c.id||'')||!uuid.test(c.job_id||'')||result.has(c.id)||!['open','resolved'].includes(c.status)||
+     (c.acknowledged_at!==null&&!validStamp(c.acknowledged_at))||(c.last_partner_response_at!==null&&!validStamp(c.last_partner_response_at))||
+     typeof c.final_feedback_published!=='boolean'||!Array.isArray(c.messages)||
+     (c.acknowledged_at===null)!==(c.last_partner_response_at===null)||
+     (c.acknowledged_at!==null&&Date.parse(c.last_partner_response_at)<Date.parse(c.acknowledged_at))||
+     c.messages.some((m,i)=>!m||!uuid.test(m.id||'')||!uuid.test(m.response_id||'')||m.message_no!==i+1||
+        !['update','resolution'].includes(m.kind)||typeof m.message!=='string'||!m.message.trim()||m.message.length>1000||!validStamp(m.created_at))||
+     new Set(c.messages.map(m=>m.id)).size!==c.messages.length||
+     (c.messages.length>0&&c.acknowledged_at===null)||
+     (c.final_feedback_published&&c.messages.at(-1)?.kind!=='resolution'))return null;
+  // Nur die fuer den Kunden vorgesehenen Felder uebernehmen; keine
+  // Originalstellungnahme oder internen Adminnotizen an die UI weitergeben.
+  result.set(c.id,{id:c.id,job_id:c.job_id,status:c.status,acknowledged_at:c.acknowledged_at,
+   last_partner_response_at:c.last_partner_response_at,final_feedback_published:c.final_feedback_published,
+   messages:c.messages.map(m=>({id:m.id,response_id:m.response_id,message_no:m.message_no,kind:m.kind,message:m.message,created_at:m.created_at}))});
+ }
+ return result;
+}
+function appendCustomerMessages(box,entry){
+ if(entry.status==='open'){
+  box.append(el('p',entry.acknowledged_at
+   ?'Der Partnerbetrieb hat deine Beschwerde bestätigt. Die Verwaltung prüft die Rückmeldung.'
+   :'Die Rückmeldung des Partnerbetriebs steht noch aus.',entry.acknowledged_at?'nd24-a-ok':'muted'));
+ }
+ for(const m of entry.messages){
+  const item=el('div',null,'nd24-a-panel');
+  item.append(el('h3',m.kind==='resolution'?'Klärungsergebnis der Verwaltung':'Zwischenstand der Verwaltung'),
+   el('p',date(m.created_at),'muted'),el('p',m.message));
+  box.append(item);
+ }
+}
+function complaintCommunicationPanel(complaint,model){
+ const group=el('section',null,'nd24-a-panel');
+ group.append(el('h3','Beschwerde vom '+date(complaint.opened_at)));
+ if(complaint.customer_note)group.append(el('p','Deine Meldung: '+complaint.customer_note));
+ if(!model.communicationAvailable){
+  group.append(el('p','Rückmeldung derzeit nicht verfügbar. Bitte aktualisieren.','muted'));
+ }else{
+  const c=model.communication.get(complaint.id);
+  if(c&&c.job_id===complaint.job_id&&c.status===complaint.status){
+   appendCustomerMessages(group,c);
+  }else if(complaint.status==='open'){
+   group.append(el('p','Kommunikationsstatus derzeit nicht vollständig verfügbar. Bitte aktualisieren.','muted'));
+  }
+ }
+ if(complaint.status==='resolved'){
+  group.append(el('p','Beschwerde geklärt am '+date(complaint.resolved_at),'nd24-a-ok'));
+  if(!complaint.reviewed)group.append(completionComplaintReview(complaint));
+  else group.append(el('p','Dein Feedback zur Beschwerdebearbeitung wurde gespeichert.','muted'));
+ }
+ return group;
+}
 function completionPanel(j,c,complaints,model){
  const box=el('section',null,'nd24-a-panel'),title=el('h3','Fertigmeldung und Abnahme');
  box.append(title,el('p','Der Partnerbetrieb hat deinen Auftrag als fertiggestellt gemeldet. Bitte prüfe die vereinbarte Leistung.'));
  if(!model.available)return box;
- if(!c.release_at&&!c.open_complaint_id){
+ const anyComplaint=complaints.length>0||Array.from(model.communication.values()).some(x=>x.job_id===j.id);
+ if(!c.release_at&&!c.open_complaint_id&&model.communicationAvailable&&!anyComplaint){
   const clock=el('p','','nd24-a-clock');clock.dataset.nd24CompletionDeadline=String(Date.parse(c.review_after));
   box.append(clock,el('p','Die 6-Stunden-Schutzfrist wird getestet. Der Ablauf führt derzeit nicht automatisch zur Abnahme oder Zahlungsfreigabe.','muted'));
  }
@@ -378,13 +448,22 @@ function completionPanel(j,c,complaints,model){
   box.append(el('p','Abnahme und interne Zahlungsfreigabe gespeichert.','nd24-a-ok'));
   const states={queued:'Übertragung vorgemerkt',submitting:'Übertragung wird geprüft',succeeded:'Partnerbetrag an das Stripe-Konto übertragen',review:'Übertragung wird manuell geprüft',retryable_failed:'Übertragung wird erneut geprüft'};
   box.append(el('p',states[c.transfer_state]||'Zahlungsfreigabe gespeichert; Transferstatus noch nicht bestätigt.'));
-  const later=el('details');later.append(el('summary','Nachträglich ein Problem melden'),completionDecision(j,c,true));box.append(later);
- }else box.append(completionDecision(j,c,false));
- for(const complaint of complaints){
-  if(complaint.status==='resolved'){
-   box.append(el('p','Beschwerde geklärt am '+date(complaint.resolved_at),'nd24-a-ok'));
-   if(!complaint.reviewed)box.append(completionComplaintReview(complaint));
-   else box.append(el('p','Dein Feedback zur Beschwerdebearbeitung wurde gespeichert.','muted'));
+ }else if(complaints.length){
+  box.append(el('p','Nach der Beschwerdeklärung ist deine erneute Entscheidung zur Abnahme erforderlich. Die Schutzfrist startet nicht erneut.','nd24-a-warn'));
+ }
+ // Verlauf vor der erneuten Abnahme anzeigen, damit der Kunde die
+ // freigegebene Klaerung sehen kann, bevor er erneut entscheidet.
+ for(const complaint of complaints)box.append(complaintCommunicationPanel(complaint,model));
+ if(!c.open_complaint_id){
+  if(c.release_at){
+   const later=el('details');later.append(el('summary','Nachträglich ein Problem melden'),completionDecision(j,c,true));box.append(later);
+  }else{
+   // Die Kommunikation ist ein eigener Lesevorgang. Bei einem Fehler
+   // nach einer Beschwerde wird keine neue Abnahme-Maske angeboten.
+   const coherent=complaints.every(x=>x.status==='resolved'&&model.communication.get(x.id)?.status==='resolved');
+   if(complaints.length&&(!model.communicationAvailable||!coherent))
+    box.append(el('p','Bitte aktualisiere die geprüfte Rückmeldung, bevor du erneut über die Abnahme entscheidest.','nd24-a-warn'));
+   else box.append(completionDecision(j,c,false));
   }
  }
  return box;

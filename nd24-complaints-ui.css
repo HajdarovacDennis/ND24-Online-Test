@@ -13,3 +13,12 @@
 #nd24ComplaintPanel textarea,#nd24ComplaintPanel select{font:inherit;max-width:100%;border:1px solid #cbd2dc;border-radius:8px;background:#fff;color:#243142;padding:10px}
 #nd24ComplaintPanel textarea{width:100%;box-sizing:border-box;resize:vertical;min-height:80px}
 @media(max-width:600px){#nd24ComplaintPanel .nd24-c-card{padding:12px}#nd24ComplaintPanel .nd24-c-btn,#nd24ComplaintPanel .nd24-c-top select{width:100%}}
+
+/* Kommunikation: dieselben Abstaende und Farben wie im Beschwerdebereich. */
+#nd24ComplaintPanel .nd24-c-field{display:grid;gap:6px;min-width:0;font-weight:600}
+#nd24ComplaintPanel .nd24-c-field[hidden]{display:none!important}
+#nd24ComplaintPanel .nd24-c-field input[type=date]{font:inherit;width:100%;min-width:0;box-sizing:border-box;border:1px solid #cbd2dc;border-radius:8px;background:#fff;color:#243142;padding:10px}
+#nd24ComplaintPanel .nd24-c-history{display:grid;gap:10px;border:1px solid #d5dae2;background:#f8fafc;border-radius:10px;padding:12px;min-width:0}
+#nd24ComplaintPanel .nd24-c-entry{display:grid;gap:5px;border-top:1px solid #d5dae2;padding-top:10px;overflow-wrap:anywhere}
+#nd24ComplaintPanel .nd24-c-entry-title{font-weight:650;color:#243142}
+#nd24ComplaintPanel .nd24-c-ok{background:#e8f5ee;color:#137547;border-radius:8px;padding:10px 12px;font-weight:600}

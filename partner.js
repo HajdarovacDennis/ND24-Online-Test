@@ -3193,15 +3193,16 @@ function buildAssignedCard(order){
 
  badge.textContent=
 
- completed?'Abgeschlossen · Demo-Zahlung':
+ completed?'Leistung fertiggemeldet':
 
- inProgress?'In Bearbeitung · Demo-Zahlung':
+ inProgress?'In Bearbeitung':
 
- confirmed?'Vom Kunden bestätigt · Demo-Zahlung':
+ confirmed?'Vom Kunden bestätigt':
 
  'Wartet auf Kundenbestätigung';
 
  card.append(badge);
+ if(completed){const notice=document.createElement('p');notice.textContent='Bei neuen Sandbox-Aufträgen folgt nach der Fertigmeldung die Kundenabnahme. Die Fertigmeldung allein bestätigt keine Übertragung.';card.append(notice);}
 
  const title=document.createElement('h3');
 
@@ -3518,7 +3519,7 @@ async function updateOrder(order,action,button){
 
   action==='complete'&&
 
-  !confirm('Diesen Auftrag wirklich abschließen?')
+  !confirm('Ist die vereinbarte Leistung fertiggestellt? Die Fertigmeldung wird gespeichert. Bei Sandbox-Aufträgen wird zunächst die Kundenabnahme angefordert, nicht sofort der Partnerbetrag freigegeben.')
 
  )return;
 
@@ -3580,7 +3581,7 @@ async function updateOrder(order,action,button){
 
     ?'Der Auftrag ist jetzt in Bearbeitung.'
 
-    :'Der Auftrag wurde abgeschlossen und in die Historie verschoben.',
+    :'Die Fertigmeldung wurde gespeichert. Bei Sandbox-Aufträgen folgt die Kundenabnahme. Der Auftrag ist in deiner Historie.',
 
     'success'
 

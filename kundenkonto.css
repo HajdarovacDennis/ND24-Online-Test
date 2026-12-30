@@ -145,3 +145,21 @@ details p{margin:10px 0}a{color:#1e426d}footer{font-size:13px;color:var(--muted)
  .dashboard-orders .job h3{font-size:19px}
  .settings-block,.account-settings .ck-panel{padding:10px 12px}
 }
+
+/* ND24 Abnahme – Online-Test */
+.nd24-a-panel{margin-top:16px;padding:16px;border:1px solid #d5e0e8;border-radius:12px;background:#f8fafc;color:#163047}
+.nd24-a-panel h3{margin:0 0 8px;font-size:1.07rem}
+.nd24-a-form{display:grid;gap:12px;margin-top:12px}
+.nd24-a-form fieldset,.nd24-a-review fieldset{margin:0;padding:10px 0;border:0;min-width:0}
+.nd24-a-form legend,.nd24-a-review legend{font-weight:600;line-height:1.4}
+.nd24-a-choice{display:flex;align-items:flex-start;gap:10px;margin:9px 0;padding:10px;border:1px solid #cdd8e1;border-radius:9px;background:#fff;cursor:pointer}
+.nd24-a-choice input{width:20px;min-width:20px;height:20px;margin:0;accent-color:#1d6eae}
+.nd24-a-choice span{overflow-wrap:anywhere}
+.nd24-a-panel textarea,.nd24-a-review select{width:100%;margin-top:6px;box-sizing:border-box}
+.nd24-a-clock{font-weight:700;color:#805400;font-variant-numeric:tabular-nums}
+.nd24-a-ok{font-weight:600;color:#15603d}
+.nd24-a-warn{background:#fff1df;padding:10px;border-radius:8px;color:#754800}
+.nd24-a-amount{font-weight:700}
+.nd24-a-panel details{margin-top:10px}
+.nd24-a-panel summary{cursor:pointer;color:#174e77;font-weight:600}
+.nd24-a-panel [hidden]{display:none!important}

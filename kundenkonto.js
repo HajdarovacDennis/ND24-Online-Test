@@ -141,7 +141,15 @@ async function updateClaimPanel(run=epoch){
 }
 const el=(tag,text,className)=>{const a=document.createElement(tag);if(text!=null)a.textContent=String(text);if(className)a.className=className;return a};
 function date(value){if(!value)return '';const d=new Date(value);return Number.isNaN(d.getTime())?'':new Intl.DateTimeFormat('de-DE',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Berlin'}).format(d)}
-function jobStatus(j){
+function jobStatus(j,completion=completionModel){
+ const c=completion.cases.get(j.id);
+ if(j.status==='confirmed'&&j.bearbeitungsstatus==='completed'){
+  if(!completion.available)return ['Fertiggemeldet · Status prüfen','waiting'];
+  if(c?.open_complaint_id)return ['Beschwerde in Klärung','waiting'];
+  if(c&&!c.release_at)return ['Abnahme erforderlich','waiting'];
+  if(c?.release_at)return ['Abnahme bestätigt','complete'];
+ }
+
   if(j.status==='confirmed'){if(j.bearbeitungsstatus==='completed')return ['Abgeschlossen','complete'];if(j.bearbeitungsstatus==='in_progress')return ['In Bearbeitung','working'];return ['Vom Kunden bestätigt','confirmed']}
   return [{pending:'Anfrage läuft',payment_pending:'Zahlung wird geprüft',accepted:'Angenommen',timeout:'Keine Beauftragung',cancelled:'Storniert',canceled:'Storniert',rejected:'Abgelehnt'}[j.status]||'Anfragestatus',['pending','accepted','payment_pending'].includes(j.status)?'waiting':''];
 }
@@ -245,10 +253,12 @@ function reviewReceipt(j,publication){
  publicationBox.append(toggle);box.append(publicationBox);
  return box;
 }
-function liveCustomerJob(j){
+function liveCustomerJob(j,completion=completionModel){
+ const c=completion.cases.get(j.id);
+ if(c&&j.status==='confirmed'&&j.bearbeitungsstatus==='completed'&&(!c.release_at||c.open_complaint_id))return true;
  return j.status==='pending'||j.status==='payment_pending'||j.status==='accepted'||(j.status==='confirmed'&&j.bearbeitungsstatus!=='completed');
 }
-function renderJobs(rows,publicationRows){
+function renderJobs(rows,publicationRows,completion=completionModel){
  if(!Array.isArray(rows)||rows.some(j=>!j||!uuid.test(j.id||''))||new Set(rows.map(j=>j.id)).size!==rows.length)throw Error('INVALID_JOB_LIST');
  const reviewsAvailable=Array.isArray(publicationRows)&&publicationRows.every(r=>r&&uuid.test(r.job_id)&&Number.isInteger(r.rating)&&r.rating>=1&&r.rating<=5&&typeof r.problem_geloest==='boolean'&&typeof r.is_public==='boolean'&&typeof r.kommentar==='string');
  const publications=new Map((reviewsAvailable?publicationRows:[]).map(r=>[r.job_id,r]));
@@ -256,9 +266,9 @@ function renderJobs(rows,publicationRows){
  // Only exclude the detailed checkout from the ACTIVE list. Terminal jobs
  // always belong to history, independent of selection, payment panel or token.
  const detailedId=checkoutIsBound()&&checkoutData?checkoutData.id:null;
- const detailedActive=rows.some(j=>j.id===detailedId&&liveCustomerJob(j));
- const active=rows.filter(j=>liveCustomerJob(j)&&j.id!==detailedId);
- const past=rows.filter(j=>!liveCustomerJob(j));
+ const detailedActive=rows.some(j=>j.id===detailedId&&liveCustomerJob(j,completion)&&j.bearbeitungsstatus!=='completed');
+ const active=rows.filter(j=>liveCustomerJob(j,completion)&&(j.id!==detailedId||j.bearbeitungsstatus==='completed'));
+ const past=rows.filter(j=>!liveCustomerJob(j,completion));
  function line(card,label,value){
   if(!value)return;
   const p=el('p');p.append(el('strong',label+' '),el('span',String(value)));card.append(p);
@@ -267,14 +277,16 @@ function renderJobs(rows,publicationRows){
   const box=$(id),existing=Array.from(box.children),cards=[];
   if(!list.length)return {box,cards:[el('div',emptyText,'empty')]};
   for(const j of list){
-   const sig=JSON.stringify([j,reviewsAvailable,publications.get(j.id)||null]);
+   const completionCase=completion.cases.get(j.id);
+   const completionComplaints=completion.complaints.filter(c=>c.job_id===j.id);
+   const sig=JSON.stringify([j,reviewsAvailable,publications.get(j.id)||null,completion.available,completionCase||null,completionComplaints]);
    const old=renderedJobCards.get(j.id);
    // Reuse a card only while it is actually mounted in its correct list.
    // A card moved, detached or removed by a prior render is recreated.
    if(old?.sig===sig&&old.card.dataset.jobId===j.id&&existing.includes(old.card)){
     cards.push(old.card);nextCache.set(j.id,old);continue;
    }
-   const card=el('article',null,'job'),head=el('div',null,'job-head'),status=jobStatus(j);
+   const card=el('article',null,'job'),head=el('div',null,'job-head'),status=jobStatus(j,completion);
    card.dataset.jobId=j.id;
    head.append(el('span',status[0],'pill '+status[1]),el('h3',[j.gewerk||'Anfrage',j.plz?'PLZ '+j.plz:''].filter(Boolean).join(' · ')));
    card.append(head);
@@ -282,13 +294,16 @@ function renderJobs(rows,publicationRows){
    line(card,'Eingegangen:',date(j.created_at));
    line(card,'Einsatzadresse:',[j.adresse,j.plz].filter(Boolean).join(', '));
    line(card,'Partner:',j.partner_name);
-   if(j.abgeschlossen_am)line(card,'Abgeschlossen:',date(j.abgeschlossen_am));
+   if(j.abgeschlossen_am)line(card,completionCase?'Fertiggemeldet:':'Abgeschlossen:',date(j.abgeschlossen_am));
    if(Number.isInteger(j.bewertung))card.append(el('p','Frühere Handwerkerbewertung: '+j.bewertung+' von 5 Sternen (privat)','muted'));
    let reviewRenderOK=true;
    // A rating failure must never remove the underlying completed job.
    try{
+    if(completionCase)card.append(completionPanel(j,completionCase,completionComplaints,completion));
+    else if(!completion.available&&j.status==='confirmed'&&j.bearbeitungsstatus==='completed')
+      card.append(el('p','Abnahme- und Zahlungsfreigabestatus derzeit nicht verfügbar. Bitte aktualisieren.','muted'));
     if(publications.has(j.id))card.append(reviewReceipt(j,publications.get(j.id)));
-    else if(j.status==='confirmed'&&j.bearbeitungsstatus==='completed'){
+    else if(j.status==='confirmed'&&j.bearbeitungsstatus==='completed'&&completion.available&&(!completionCase||(completionCase.acceptance_state==='accepted'&&completionCase.release_at&&!completionCase.open_complaint_id))){
      if(reviewsAvailable)card.append(reviewForm(j));
      else card.append(el('p','Notdienst24-Bewertungen konnten nicht geladen werden. Bitte aktualisieren.','muted'));
     }
@@ -314,6 +329,149 @@ function renderJobs(rows,publicationRows){
 }
 let lastJobs=[],historySignature='',historyPollBusy=false,historyLoadSeq=0,historyReadFailed=false;
 let renderedJobCards=new Map();
+const emptyCompletion=()=>({available:false,cases:new Map(),complaints:[],sig:'unavailable',offset:0});
+let completionModel=emptyCompletion();
+const completionRequests=new Map();
+async function readCompletion(){
+ try{
+  const [detail,complaints]=await Promise.all([
+   rpc('nd24_get_my_completion_cases_v1'),rpc('nd24_get_my_completion_complaints_v1')
+  ]);
+  if(!detail||!Array.isArray(detail.cases)||!Array.isArray(complaints)||
+   detail.timeout_release_enabled!==false||!Number.isFinite(Date.parse(detail.server_now)))throw Error('COMPLETION_DATA');
+  const ids=new Set();
+  for(const c of detail.cases){
+   if(!c||!uuid.test(c.job_id||'')||ids.has(c.job_id)||!Number.isFinite(Date.parse(c.completed_at))||
+      !Number.isFinite(Date.parse(c.review_after))||!['pending','accepted','declined','accepted_with_reservation'].includes(c.acceptance_state)||
+      !Number.isSafeInteger(Number(c.partner_gross_cent))||Number(c.partner_gross_cent)<=0||
+      (c.open_complaint_id!=null&&!uuid.test(c.open_complaint_id))||
+      (c.release_at!=null&&!Number.isFinite(Date.parse(c.release_at))))throw Error('COMPLETION_CASE');
+   ids.add(c.job_id);
+  }
+  if(complaints.some(c=>!c||!uuid.test(c.id||'')||!uuid.test(c.job_id||'')||!ids.has(c.job_id)||
+     !['open','resolved'].includes(c.status)||typeof c.reviewed!=='boolean'))throw Error('COMPLETION_COMPLAINT');
+  return {available:true,cases:new Map(detail.cases.map(c=>[c.job_id,c])),complaints,
+    sig:JSON.stringify([detail.cases,complaints]),offset:Date.parse(detail.server_now)-Date.now()};
+ }catch{return emptyCompletion();}
+}
+function updateCompletionClocks(){
+ const now=Date.now()+completionModel.offset;
+ for(const n of document.querySelectorAll('[data-nd24-completion-deadline]')){
+  const sec=Math.max(0,Math.ceil((Number(n.dataset.nd24CompletionDeadline)-now)/1000));
+  const pad=x=>String(x).padStart(2,'0');
+  n.textContent=sec?'Schutzfrist (Test): '+pad(Math.floor(sec/3600))+':'+pad(Math.floor(sec/60)%60)+':'+pad(sec%60):
+    'Schutzfrist abgelaufen – automatische Freigabe bleibt im Test deaktiviert.';
+ }
+}
+function completionPanel(j,c,complaints,model){
+ const box=el('section',null,'nd24-a-panel'),title=el('h3','Fertigmeldung und Abnahme');
+ box.append(title,el('p','Der Partnerbetrieb hat deinen Auftrag als fertiggestellt gemeldet. Bitte prüfe die vereinbarte Leistung.'));
+ if(!model.available)return box;
+ if(!c.release_at&&!c.open_complaint_id){
+  const clock=el('p','','nd24-a-clock');clock.dataset.nd24CompletionDeadline=String(Date.parse(c.review_after));
+  box.append(clock,el('p','Die 6-Stunden-Schutzfrist wird getestet. Der Ablauf führt derzeit nicht automatisch zur Abnahme oder Zahlungsfreigabe.','muted'));
+ }
+ if(c.open_complaint_id){
+  box.append(el('p','Beschwerde aufgenommen. Die Verwaltung klärt die Situation. Eine noch nicht autorisierte Übertragung wird gesperrt.','nd24-a-warn'));
+  if(c.transfer_state==='succeeded')box.append(el('p','Die Zahlung wurde bereits übertragen. Die Verwaltung prüft die weitere Abwicklung.'));
+ }else if(c.release_at){
+  box.append(el('p','Abnahme und interne Zahlungsfreigabe gespeichert.','nd24-a-ok'));
+  const states={queued:'Übertragung vorgemerkt',submitting:'Übertragung wird geprüft',succeeded:'Partnerbetrag an das Stripe-Konto übertragen',review:'Übertragung wird manuell geprüft',retryable_failed:'Übertragung wird erneut geprüft'};
+  box.append(el('p',states[c.transfer_state]||'Zahlungsfreigabe gespeichert; Transferstatus noch nicht bestätigt.'));
+  const later=el('details');later.append(el('summary','Nachträglich ein Problem melden'),completionDecision(j,c,true));box.append(later);
+ }else box.append(completionDecision(j,c,false));
+ for(const complaint of complaints){
+  if(complaint.status==='resolved'){
+   box.append(el('p','Beschwerde geklärt am '+date(complaint.resolved_at),'nd24-a-ok'));
+   if(!complaint.reviewed)box.append(completionComplaintReview(complaint));
+   else box.append(el('p','Dein Feedback zur Beschwerdebearbeitung wurde gespeichert.','muted'));
+  }
+ }
+ return box;
+}
+function completionDecision(j,c,late){
+ const form=el('form',null,'nd24-a-form');
+ const group=el('fieldset');group.append(el('legend',late?'Melde einen Mangel oder ein Problem.':'Wurde die zwischen dir und dem Partnerbetrieb vereinbarte Leistung vertragsgemäß erbracht?'));
+ const values=late?[['declined','Problem melden']]:[['accepted','Ja, Leistung abnehmen'],['declined','Nein, ein Problem melden'],['accepted_with_reservation','Abnahme mit Mängelvorbehalt']];
+ const choices=[];
+ for(const [v,label] of values){
+  const l=el('label',null,'nd24-a-choice'),input=el('input');input.type='radio';input.name='completionDecision';input.value=v;input.required=true;
+  l.append(input,el('span',label));group.append(l);choices.push(input);
+ }
+ if(late)choices[0].checked=true;
+ const extra=el('fieldset');extra.append(el('legend','Hast du zusätzliche Arbeiten direkt mit dem Partnerbetrieb vereinbart? (optional)'));
+ const extraChoices=[];
+ for(const [v,text] of [['true','Ja'],['false','Nein']]){
+  const l=el('label',null,'nd24-a-choice'),r=el('input');r.type='radio';r.name='completionExtra';r.value=v;l.append(r,el('span',text));extra.append(l);extraChoices.push(r);
+ }
+ extra.append(el('p','Separat vereinbarte Zusatzleistungen verändern den hier hinterlegten Zahlungsbetrag nicht.','muted'));
+ const noteLabel=el('label','Bitte beschreibe den Mangel oder das Problem. Keine sensiblen Daten.','nd24-a-note'),note=el('textarea');
+ note.maxLength=1000;note.rows=4;noteLabel.append(note);
+ const amount=el('p','Partnerbetrag: '+orderMoney.format(Number(c.partner_gross_cent)/100),'nd24-a-amount');
+ const btn=el('button',late?'Problem melden':'Abnahme erklären','full');btn.type='submit';
+ const feedback=el('p','','review-error');feedback.setAttribute('role','status');
+ function selected(){return choices.find(x=>x.checked)?.value||''}
+ function sync(){
+  const v=selected();noteLabel.hidden=v!=='declined'&&v!=='accepted_with_reservation';note.required=!noteLabel.hidden;
+  extra.hidden=late||v!=='accepted';amount.hidden=v!=='accepted';
+  btn.textContent=v==='accepted'?'Abnahme bestätigen und Partnerbetrag freigeben':v==='accepted_with_reservation'?'Abnahme unter Vorbehalt melden':v==='declined'?'Beschwerde melden':'Bitte Entscheidung wählen';
+  btn.disabled=!v;
+ }
+ for(const x of choices)x.addEventListener('change',sync);
+ form.append(group,extra,noteLabel,amount,feedback,btn);
+ form.addEventListener('submit',async e=>{
+  e.preventDefault();if(accountBusy||checkoutWrite||!activeUser||!uuid.test(j.id)||!form.reportValidity())return;
+  const decision=selected(),text=decision==='accepted'?'':note.value.trim();
+  if(!decision||decision!=='accepted'&&!text){feedback.textContent='Bitte beschreibe das Problem.';note.focus();return;}
+  if(decision==='accepted'&&!confirm('Möchtest du die vereinbarte Leistung abnehmen und die interne Freigabe des Partnerbetrags bestätigen?'))return;
+  const eVal=extraChoices.find(x=>x.checked)?.value;
+  const args={p_job_id:j.id,p_decision:decision,p_extra_work:decision==='accepted'&&eVal!=null?eVal==='true':null,p_note:text};
+  const key=JSON.stringify([activeUser,args]);
+  if(!completionRequests.has(key))completionRequests.set(key,crypto.randomUUID());
+  args.p_request_id=completionRequests.get(key);
+  feedback.textContent='';
+  await accountAction(async run=>{
+   try{
+    const result=await rpc('nd24_completion_decide_v1',args);
+    if(run!==epoch)return;
+    if(!result||!['accepted','pending','declined','accepted_with_reservation'].includes(result.acceptance_state))throw Error('COMPLETION_RESULT');
+    completionRequests.delete(key);
+    message('accountMsg',decision==='accepted'?'Deine Abnahme wurde gespeichert. Die Bewertung ist freiwillig.':'Deine Meldung wurde gespeichert. Die Verwaltung prüft den Vorgang.','ok');
+    await loadJobs(run);
+   }catch(error){
+    if(run!==epoch)return;
+    feedback.textContent='Vorgang nicht bestätigt. Bitte Status aktualisieren, bevor du es erneut versuchst.';
+    throw error;
+   }
+  },btn);
+ });
+ sync();return form;
+}
+function completionComplaintReview(c){
+ const form=el('form',null,'review nd24-a-review');
+ form.append(el('h3','Wie zufrieden bist du mit unserem Beschwerdemanagement?'),el('p','Deine Bewertung ist freiwillig und bleibt intern.','review-intro'));
+ const score=el('select');score.required=true;const first=el('option','Bitte Sterne wählen');first.value='';score.append(first);
+ for(let n=5;n>=1;n--){const o=el('option','★'.repeat(n)+'☆'.repeat(5-n)+' · '+n+' von 5');o.value=String(n);score.append(o);}
+ const ratingLabel=el('label','Gesamtbewertung');ratingLabel.append(score);
+ const solved=el('fieldset');solved.append(el('legend','Konnten wir dein Problem lösen?'));const answers=[];
+ for(const [v,txt] of [['true','Ja'],['false','Nein']]){const r=el('input');r.type='radio';r.name='complaintSolved';r.value=v;r.required=true;const l=el('label',null,'nd24-a-choice');l.append(r,el('span',txt));solved.append(l);answers.push(r);}
+ const comment=el('textarea');comment.maxLength=1000;comment.rows=3;comment.placeholder='Optional: Was können wir verbessern?';
+ const com=el('label','Kommentar (optional)');com.append(comment);
+ const button=el('button','Beschwerdemanagement bewerten','full');button.type='submit';
+ form.append(ratingLabel,solved,com,button);
+ form.addEventListener('submit',async e=>{
+  e.preventDefault();if(!activeUser||accountBusy||!uuid.test(c.id)||!form.reportValidity())return;
+  const a=answers.find(r=>r.checked)?.value;
+  if(!a||!/^[1-5]$/.test(score.value))return;
+  await accountAction(async run=>{
+   const ok=await rpc('nd24_submit_completion_complaint_review_v1',{p_complaint_id:c.id,p_rating:Number(score.value),p_problem_solved:a==='true',p_comment:comment.value.trim()});
+   if(ok!==true)throw Error('COMPLAINT_REVIEW');if(run!==epoch)return;
+   message('accountMsg','Vielen Dank. Dein Feedback zum Beschwerdemanagement wurde gespeichert.','ok');await loadJobs(run);
+  },button);
+ });
+ return form;
+}
+
 function jobSignature(rows){return JSON.stringify(rows)}
 function setHistory(rows){
  lastJobs=rows;historySignature=jobSignature(rows);
@@ -328,29 +486,31 @@ function completedCheckoutInHistory(){
 }
 async function refreshLiveHistory(){
  if(!activeUser||accountBusy||checkoutBusy||checkoutWrite||historyPollBusy||document.visibilityState==='hidden')return;
- if(!historyReadFailed&&!lastJobs.some(liveCustomerJob))return;
+ if(!historyReadFailed&&!lastJobs.some(j=>liveCustomerJob(j)||j.bearbeitungsstatus==='completed'))return;
  const run=epoch;historyPollBusy=true;
  try{
-  const rows=await rpc('nd24_get_my_customer_jobs');
+  const [rows,completion]=await Promise.all([rpc('nd24_get_my_customer_jobs'),readCompletion()]);
   if(run===epoch){
-   if(historyReadFailed||jobSignature(rows)!==historySignature)await loadJobs(run,rows);
+   if(historyReadFailed||jobSignature(rows)!==historySignature||completion.sig!==completionModel.sig)await loadJobs(run,rows,completion);
    else message('historyStatus','');
   }
  }catch{
   if(run===epoch){historyReadFailed=true;message('historyStatus','Aktueller Auftragsstatus vorübergehend nicht verfügbar. Die letzte Anzeige bleibt erhalten.','error')}
  }finally{if(run===epoch)historyPollBusy=false;}
 }
-async function loadJobs(run=epoch,prefetchedRows=null){
+async function loadJobs(run=epoch,prefetchedRows=null,prefetchedCompletion=null){
  const seq=++historyLoadSeq;
  try{
-  const [rows,publications]=await Promise.all([
+  const [rows,publications,completion]=await Promise.all([
    prefetchedRows===null?rpc('nd24_get_my_customer_jobs'):Promise.resolve(prefetchedRows),
-   rpc('nd24_get_my_platform_reviews').catch(()=>null)
+   rpc('nd24_get_my_platform_reviews').catch(()=>null),
+   prefetchedCompletion===null?readCompletion():Promise.resolve(prefetchedCompletion)
   ]);
   if(run!==epoch||seq!==historyLoadSeq)return false;
   // Commit the lists before publishing the new status. Never mark progress
   // completed while the matching history card has failed to render.
-  renderJobs(rows,publications);
+  renderJobs(rows,publications,completion);
+  completionModel=completion;updateCompletionClocks();
   setHistory(rows);historyReadFailed=false;message('historyStatus','');return true;
  }catch{
   if(run===epoch&&seq===historyLoadSeq){
@@ -547,7 +707,7 @@ function resetCheckoutRuntime(){
  stripeUI?.reset();checkoutMode=null;
  checkoutData=null;checkoutOwner=null;checkoutBusy=false;checkoutWrite=false;
  checkoutBlocked=false;checkoutFresh=false;checkoutOffset=0;checkoutNote='';checkoutShown='';
- lastJobs=[];historySignature='';historyPollBusy=false;historyReadFailed=false;historyLoadSeq++;renderedJobCards.clear();
+ lastJobs=[];historySignature='';historyPollBusy=false;historyReadFailed=false;historyLoadSeq++;renderedJobCards.clear();completionModel=emptyCompletion();completionRequests.clear();
  $('checkoutFinished').hidden=true;orderText('pastJobsHeading','Meine Auftragshistorie');
  $('contactSettings').open=false;
  $('checkoutConsent').checked=false;
@@ -819,6 +979,7 @@ async function initialize(){
     }else loginScreen();
     tick=setInterval(cooldown,1000);
     setInterval(updateOrderControls,1000);
+    setInterval(updateCompletionClocks,1000);
     setInterval(()=>{if(document.visibilityState!=='hidden')syncCheckout(false)},5000);
     setInterval(refreshLiveHistory,10000);
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){syncCheckout(false);refreshLiveHistory()}});

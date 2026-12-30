@@ -148,7 +148,7 @@ if (!window.ND24_LOCAL_CONFIG?.ready) throw new Error('Online-Test-Konfiguration
     if(j?.gewerk)msg(a,j.gewerk+' · '+(j.plz||''));
     if(j?.beschreibung)msg(a,j.beschreibung);
     msg(a,'Auftrags-ID: '+x.job_id);
-    msg(a,x.message||'Kunde hat bezahlt und meldet, dass du noch nicht vor Ort bist. Bitte unverzüglich Kontakt zum Kunden aufnehmen.','nd24-c-warn');
+    msg(a,x.message||'Eine Kundenbeschwerde liegt vor. Bitte kontaktiere die Verwaltung.','nd24-c-warn');
     msg(a,'Bitte erfülle die vereinbarten Vertragsbedingungen. Die Verwaltung klärt die Meldung.');
    }
   }});
@@ -157,7 +157,12 @@ if (!window.ND24_LOCAL_CONFIG?.ready) throw new Error('Online-Test-Konfiguration
  function admin(o){
   let filter='open',drafts=new Map();
   const c=setup({...o,clear:()=>{drafts.clear();filter='open'},
-   read:()=>o.rpc('nd24_admin_get_complaints',{p_status:filter}),paint:(root,rows,ctl)=>{
+   read:async()=>{
+    const rows=await o.rpc('nd24_admin_get_complaints',{p_status:filter});
+    if(!Array.isArray(rows))throw Error('response');
+    const details=await bounded(rows.filter(x=>safeId(x.id)),async x=>[x.id,await o.rpc('nd24_admin_get_completion_complaint_details_v1',{p_complaint_id:x.id})]);
+    return {rows,details:new Map(details.filter(Boolean))};
+   },paint:(root,{rows,details},ctl)=>{
     if(!Array.isArray(rows))throw Error('response');
     root.replaceChildren();root.hidden=false;
     const top=node('div',undefined,'nd24-c-top');heading(top,'Kundenbeschwerden');
@@ -173,9 +178,16 @@ if (!window.ND24_LOCAL_CONFIG?.ready) throw new Error('Online-Test-Konfiguration
      const j=o.job?.(x.job_id);
      if(j?.beschreibung)msg(a,j.beschreibung);
      msg(a,'Auftrags-ID: '+x.job_id);
-     msg(a,'Ankunft zugesagt: '+stamp(x.promised_arrival_at)+' · Meldung: '+stamp(x.opened_at));
+     const d=details.get(x.id),performance=['work_disputed','work_accepted_with_reservation'].includes(d?.reason);
+     if(!d){msg(a,'Beschwerde-Details nicht geladen. Bitte aktualisieren.','nd24-c-error');continue;}
+     if(performance){
+      msg(a,d.reason==='work_accepted_with_reservation'?'Abnahme unter Mängelvorbehalt':'Beschwerde zur erbrachten Leistung','nd24-c-warn');
+      msg(a,'Meldung: '+stamp(x.opened_at));
+      if(d.customer_note)msg(a,d.customer_note);
+      if(d.stripe_transfer_state==='succeeded')msg(a,'Der Betrag wurde bereits übertragen. Rückabwicklung separat prüfen.','nd24-c-warn');
+     }else msg(a,'Ankunft zugesagt: '+stamp(x.promised_arrival_at)+' · Meldung: '+stamp(x.opened_at));
      if(x.status==='resolved'){msg(a,'Geklärt am '+stamp(x.resolved_at));msg(a,x.resolution_note||'');continue}
-     msg(a,'Partnertransfer bleibt bis zur Klärung gesperrt.','nd24-c-warn');
+     if(d.stripe_transfer_state!=='succeeded')msg(a,'Noch nicht autorisierte Übertragungen werden bei offener Beschwerde gesperrt.','nd24-c-warn');
      const label=node('label','Dokumentation der Klärung');label.htmlFor='nd24-note-'+x.id;
      const note=node('textarea');note.id=label.htmlFor;note.rows=3;note.maxLength=1000;note.required=true;note.value=drafts.get(x.id)||'';
      note.addEventListener('input',()=>drafts.set(x.id,note.value));
@@ -184,7 +196,7 @@ if (!window.ND24_LOCAL_CONFIG?.ready) throw new Error('Online-Test-Konfiguration
       if(!ctl.valid()||b.disabled)return;
       const val=note.value.trim().replace(/[\r\n\t]+/g,' ');if(!val||val.length>1000||/[\x00-\x1f\x7f]/.test(val)){
        status.textContent='Bitte dokumentiere die Klärung (maximal 1000 Zeichen).';note.focus();return;}
-      if(!confirm('Beschwerde als geklärt markieren? Ein abgeschlossener, noch nicht versendeter Transfer kann dadurch wieder vorgemerkt werden.'))return;
+      if(!confirm(performance?'Beschwerde als geklärt markieren? Dadurch wird keine neue Zahlungsfreigabe erteilt.':'Beschwerde als geklärt markieren? Ein abgeschlossener, noch nicht versendeter Transfer kann dadurch wieder vorgemerkt werden.'))return;
       const result=await ctl.write(()=>o.rpc('nd24_admin_resolve_complaint',{p_complaint_id:x.id,p_note:val}),b,status);
       if(!ctl.valid())return;
       if(result?.status==='resolved'){drafts.delete(x.id);b.disabled=true;void ctl.refresh(true)}
